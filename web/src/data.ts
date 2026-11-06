@@ -42,7 +42,7 @@ export const TIMELINE: TimelineEvent[] = [
   {
     year: "2002",
     title: "Renewal fees — and the lawsuit",
-    text: "The UCC moves from a one-time prefix fee to recurring renewals, applied retroactively. Legacy members sue in Washington State; the settlement grandfathers pre-August-2002 prefixes in perpetuity — and births the secondary barcode market.",
+    text: "The UCC moves from a one-time prefix fee to recurring renewals, applied retroactively. According to the research dossier, legacy members sued in Washington State, and the settlement grandfathered pre-August-2002 prefixes — the dispute behind the secondary barcode market. Verify against the cited sources before quoting it as fact.",
     tag: "legal",
   },
   {
@@ -54,7 +54,7 @@ export const TIMELINE: TimelineEvent[] = [
   {
     year: "2008",
     title: "Amazon mandates UPCs",
-    text: "Amazon requires valid UPCs for listings and cross-checks them against GS1's registry. A grandfathered barcode that names the wrong prefix owner gets its listing suppressed — the registry becomes an enforcement mechanism.",
+    text: "Amazon requires valid UPCs for listings and cross-checks them against GS1's registry. A grandfathered barcode that names the wrong prefix owner can get its listing suppressed — which the research dossier frames as the registry becoming an enforcement mechanism, not just a directory.",
     tag: "lock-in",
   },
   {
