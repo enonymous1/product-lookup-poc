@@ -1,0 +1,127 @@
+# product-lookup-poc
+
+Private proof of concept: **barcode in, schematized product record out**
+— name, brand, description, image. Stdlib only, no server, everything
+stays in `./data` on your own machine.
+
+## The schema
+
+Every source produces the same `Product`:
+
+```json
+{
+  "barcode": "049000050103",
+  "barcode_normalized": "49000050103",
+  "name": "Coca-Cola",
+  "brand": "Coca-Cola",
+  "description": "",
+  "image_url": "https://…/cola.jpg",
+  "image_local_path": "data/images/49000050103-abc123.jpg",
+  "source": "openfoodfacts",
+  "source_url": "https://world.openfoodfacts.org/product/049000050103",
+  "fetched_at": "2026-11-06T…",
+  "confidence": 1.0,
+  "degraded": false
+}
+```
+
+Sources never invent a field and never pass a null through — nulls and
+blanks are filtered at the schema boundary, and a record that violates
+its invariants (bad confidence, non-http URL, no digits in the barcode)
+raises instead of being written.
+
+## Source priority
+
+1. **Ingested SQLite** (`data/products.db`) — dumps you already ingested.
+   This is what makes deleting the big files safe.
+2. **Local dumps** (`--dump`, repeatable, first file wins) — OpenFoodFacts /
+   Open Products Facts CSV (`.gz` ok) and USDA FoodData Central zips.
+   Downloaded once by hand, parsed locally, no key, no rate limit.
+3. **OpenFoodFacts API** — free, no key, food-only, no pricing. 1 req/s,
+   pacing inside the client. A 429 marks the run `degraded`.
+4. **Generic web** (`lookup <barcode> --url <page>`) — JSON-LD `Product`
+   and Open Graph tags only. No per-site selectors, no login, no evasion.
+   `robots.txt` is checked first; a disallow is a miss. Use only on pages
+   whose terms allow personal automated access.
+5. **Go-UPC bulk** — stub only. The API ($74.95/mo) is not wired up;
+   the bulk path reads a hand-downloaded bulk-export CSV. No key stored.
+
+## Ingesting large files — and deleting them after
+
+This is the part that saves disk. Dumps are GBs; you do not want to
+keep them around after ingestion.
+
+```powershell
+# 1. Ingest: checksum + size + row counts recorded, rows loaded into SQLite
+product-lookup --data-dir data ingest D:\Downloads\en.openproductsfacts.org.products.csv.gz `
+  --url https://static.openfoodfacts.org/data/en.openproductsfacts.org.products.csv.gz
+
+# 2. Check the manifest — URL, size, SHA-256, rows kept
+product-lookup --data-dir data manifest
+
+# 3. Delete the big file. Products stay in products.db; history stays
+#    in data/manifest.jsonl (append-only, never rewritten).
+#    Or pass --delete-source-after to ingest to do it in one step.
+
+# 4. Later, verify what is still on disk vs already reclaimed
+product-lookup --data-dir data manifest --verify
+```
+
+Re-ingesting the same file (same SHA-256, even under a different
+filename) is detected and skipped — no duplicates, no re-load.
+Re-downloading from the recorded URL later and ingesting again is
+also a no-op for the same reason.
+
+`data/manifest.jsonl` is the history: one line per ingestion, never
+rewritten. `products.db` table `ingested_sources` mirrors it, keyed
+by SHA-256, so provenance travels with the database.
+
+## Commands
+
+```powershell
+pip install -e ".[dev]"
+
+# One barcode (API + ingested DB; --save writes products.db + products.jsonl)
+product-lookup lookup 3017620422003 --save
+
+# Backfill a CSV of barcodes
+product-lookup backfill sample\barcodes.csv --download-images
+
+# Measure before you build on a source: hit rate per source on N codes.
+# A degraded (throttled) run is labelled, not trusted as a measurement.
+product-lookup measure sample\barcodes.csv --limit 100 --output data\measure.csv
+
+# Ingest + manifest (see above)
+product-lookup ingest <dump-file> [--url URL] [--delete-source-after]
+product-lookup manifest [--verify]
+```
+
+`sample/barcodes.csv` has 5 sample barcodes (Coca-Cola, Nutella, …) to
+try `lookup` / `measure` against the live OFF API — expect some
+misses; that is what `measure` is for.
+
+## Layout
+
+```
+src/product_lookup/
+  schema.py            # Product dataclass + normalize + null filtering
+  pipeline.py          # first hit wins, in priority order
+  store.py             # SQLite + JSONL + image download
+  manifest.py          # ingest provenance: URL, size, SHA-256, row counts
+  measure.py           # hit-rate report on a sample
+  cli.py               # lookup / backfill / measure / ingest / manifest
+  sources/
+    local_dump.py      # OFF/OPF CSV + USDA zip (offline)
+    openfoodfacts.py   # OFF API v2 (live shape verified 2026-11-06)
+    generic_web.py     # JSON-LD / Open Graph only
+    goupc.py           # bulk-export reader (stub, no live API)
+tests/                 # pytest; fixtures are tiny hand-made dumps
+```
+
+## What this is not
+
+- Not a retailer scraper. Live scraping is the last adapter, generic
+  markup only, robots-respecting, and off by default.
+- Not a pricing source. OFF/OPF/USDA carry no retail prices; pricing
+  belongs in the inventory layer, as in the 208-scan dashboard.
+- Not a public service. Private POC, local data only.

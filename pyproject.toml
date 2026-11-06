@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "product-lookup-poc"
+version = "0.1.0"
+description = "Private proof-of-concept: barcode in, schematized product record out (name, brand, description, image)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+# Stdlib only at runtime on purpose: urllib / sqlite3 / csv / json.
+# No pydantic, no httpx, no BeautifulSoup — nothing to install on
+# Windows beyond `pip install -e .`, and no network client to misconfigure.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.4",
+    "mypy>=1.10",
+]
+
+[project.scripts]
+product-lookup = "product_lookup.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unused_ignores = true
