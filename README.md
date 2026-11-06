@@ -211,3 +211,48 @@ tests/                 # pytest; fixtures are tiny hand-made dumps
 - Not a pricing source. OFF/OPF/USDA carry no retail prices; pricing
   belongs in the inventory layer, as in the 208-scan dashboard.
 - Not a public service. Private POC, local data only.
+
+## Planned sources (evaluated 2026-11-06, not built)
+
+Sector-specific dumps, in build order. Each one gets measured
+before an adapter is built — the Nudger lesson: a 35M-row dataset
+that yields 18 hits is not a source, it is a cost.
+
+1. **MusicBrainz** (music) — next. Core dump `mbdump.tar.bz2` is
+   CC0, snapshots twice a week; releases carry barcode, title,
+   artist, label, catalog number. Prefer the JSON dumps (JSONL,
+   xz-compressed, one file per entity type) over the Postgres
+   `COPY` dump — they fit the streaming readers here. Measure
+   first: count releases with a barcode; the same barcode can
+   appear on multiple reissues, so first-wins dedupe matters.
+2. **Open Library** (books) — second. Monthly dumps, editions
+   ~9.2 GB compressed, CC0 metadata; TSV with a JSON record per
+   line. ISBN-13 is already an EAN-13, but ISBN-10 needs a
+   conversion (prefix 978, recompute the check digit) that
+   `gs1.py` does not do yet. One edition can carry several ISBNs
+   (one book, several lookup rows); OLID and ISBN do not
+   cross-reference cleanly, so ISBN-only keying drops records
+   with no ISBN. Covers are hotlinkable by ISBN, but a missing
+   cover returns a 1×1 transparent pixel with HTTP 200 — use
+   `?default=false` to get a real 404.
+3. **Wikidata** (general goods) — targeted lookup only, never a
+   bulk dump. Property P3962 (Global Trade Item Number) exists
+   but coverage is sparse by design; the shape is a live SPARQL
+   reverse lookup (`?item wdt:P3962 "<gtin14>"`) for unmatched
+   codes only, with throttling marked degraded and confidence
+   below 1.0. P212 (ISBN-13) overlaps Open Library; P10587
+   (IFPI GTIN) is music-specific.
+4. **Brocade.io / Datakick seed** — measure only. ~6,000 legacy
+   records, no images, repo archived Dec 2025, licence murky,
+   and the seed file may only exist in repo history (the README
+   points at a dead datakick.org download).
+5. **Not a source: `amazingproducer/upc-search-api`** — could not
+   be verified to exist, and is a merge script over USDA + OFF,
+   both already ingested here. No new data. Do not run anyone's
+   shell ingest scripts blind.
+
+Deliberately not adopted: the OFF Parquet export (drops columns,
+needs `pyarrow`, breaks the stdlib-only rule) and the
+`enorganic/gtin` library (duplicates the `gs1` module already
+built and tested here; its only new capability, GCP extraction,
+is a guess from the GTIN alone).
