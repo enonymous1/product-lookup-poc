@@ -61,6 +61,32 @@ it says where a product resolves, not what it is. Name, brand, and
 image still come from OFF / OPF / USDA — never from a gated GS1
 registry.
 
+## Schema v2.1: dynamic layer + JSON-LD export
+
+Rigid core columns stay rigid. Category-specific data lives in a
+dynamic layer, exported as Schema.org `Product` + GS1 Web
+Vocabulary JSON-LD (`product-lookup lookup <barcode> --jsonld`):
+
+- `properties` — `additionalProperty` entries (`PropertyValue`:
+  name/value/unit). Names are canonicalized through a small alias
+  table ("storage" → "Storage Capacity", "colour" → "Color"); units
+  use UN/CEFACT Rec 20 codes where one exists (Inches → `INH`,
+  g → `GRM`), otherwise `unitText` only — no invented codes.
+- `links` — `gs1:hasLink` entries: a prefixed `linkType`
+  (`gs1:pip`, `gs1:instructions`, …) plus an http(s) URL. Verify a
+  new term at `gs1.org/voc` before adopting it.
+- `category` (a GPC brick code when known), `sku` (seller-specific,
+  never a key), `mpn`, `updated_at` (stamped on re-write;
+  `fetched_at` stays as created_at).
+
+Stored in SQLite as JSON text (`properties_json`, `links_json` —
+SQLite has no JSONB; `json_extract()` covers what this POC needs).
+The generic-web extractor maps a page's JSON-LD
+`additionalProperty` / `sku` / `mpn` / `category` straight through.
+`to_dict()` stays the flat canonical record; `to_jsonld()` is an
+export view that omits empty fields, so legacy JSON parsers can
+read `gtin14` and `name` while ignoring `@context`.
+
 ## Source priority
 
 1. **Ingested SQLite** (`data/products.db`) — dumps you already ingested.

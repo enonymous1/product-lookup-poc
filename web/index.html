@@ -139,6 +139,16 @@
         </table>
         <h3>One record, as the CLI returns it</h3>
         <pre id="sample-product"></pre>
+        <h3>Same record as JSON-LD</h3>
+        <p>
+          <code>product-lookup lookup &lt;barcode&gt; --jsonld</code> emits
+          this shape: Schema.org <code>Product</code> extended by the GS1
+          Web Vocabulary. A legacy JSON parser can read
+          <code>gtin14</code> and <code>name</code> and ignore
+          <code>@context</code>. Note the GTIN here ends in 7, not 6 —
+          the commonly quoted example number fails the Mod-10 check.
+        </p>
+        <pre id="sample-jsonld"></pre>
       </section>
 
       <section id="pipeline">
@@ -199,7 +209,7 @@
           check any figure before quoting it.
         </p>
         <p class="small muted">
-          product-lookup-poc v0.2.0 · Python CLI (stdlib only) + this static
+          product-lookup-poc v0.3.0 · Python CLI (stdlib only) + this static
           site · MIT
         </p>
       </section>

@@ -1,4 +1,4 @@
-import { SAMPLE_CODES, SAMPLE_PRODUCT, SCHEMA_FIELDS, TIMELINE } from "./data";
+import { SAMPLE_CODES, SAMPLE_JSONLD, SAMPLE_PRODUCT, SCHEMA_FIELDS, TIMELINE } from "./data";
 import {
   buildDigitalLink,
   gtinFormat,
@@ -50,6 +50,7 @@ function renderSchema(): void {
     </tr>`,
   ).join("");
   el("sample-product").textContent = JSON.stringify(SAMPLE_PRODUCT, null, 2);
+  el("sample-jsonld").textContent = JSON.stringify(SAMPLE_JSONLD, null, 2);
 }
 
 /* --- Live Digital Link demo ------------------------------------------ */

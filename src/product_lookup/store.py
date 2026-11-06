@@ -34,7 +34,13 @@ CREATE TABLE IF NOT EXISTS products (
     batch_lot TEXT NOT NULL DEFAULT '',
     serial_number TEXT NOT NULL DEFAULT '',
     expiry_date TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    sku TEXT NOT NULL DEFAULT '',
+    mpn TEXT NOT NULL DEFAULT '',
+    properties_json TEXT NOT NULL DEFAULT '[]',
+    links_json TEXT NOT NULL DEFAULT '[]',
     fetched_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT '',
     confidence REAL NOT NULL,
     degraded INTEGER NOT NULL DEFAULT 0
 );
@@ -74,6 +80,14 @@ _V2_COLUMNS = (
     ("batch_lot", "TEXT NOT NULL DEFAULT ''"),
     ("serial_number", "TEXT NOT NULL DEFAULT ''"),
     ("expiry_date", "TEXT NOT NULL DEFAULT ''"),
+    # Schema v2.1: dynamic layer stored as JSON text (SQLite has no
+    # JSONB; json_extract() covers the queries this POC needs).
+    ("category", "TEXT NOT NULL DEFAULT ''"),
+    ("sku", "TEXT NOT NULL DEFAULT ''"),
+    ("mpn", "TEXT NOT NULL DEFAULT ''"),
+    ("properties_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("links_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("updated_at", "TEXT NOT NULL DEFAULT ''"),
 )
 
 
@@ -99,6 +113,22 @@ def upsert(conn: sqlite3.Connection, product: Product) -> bool:
     """
     if not product.name:
         return False
+    # updated_at stamps only a *re-write* of an existing row; a fresh
+    # insert keeps the product's own timestamp, so a round-trip
+    # lookup returns exactly the record that was stored.
+    from dataclasses import replace
+    from datetime import datetime, timezone
+
+    exists = (
+        conn.execute(
+            "SELECT 1 FROM products WHERE barcode_normalized = ?",
+            (product.barcode_normalized,),
+        ).fetchone()
+        is not None
+    )
+    stored = (
+        replace(product, updated_at=datetime.now(timezone.utc).isoformat()) if exists else product
+    )
     conn.execute(
         """
         INSERT INTO products
@@ -106,8 +136,9 @@ def upsert(conn: sqlite3.Connection, product: Product) -> bool:
              image_url, image_local_path, source, source_url,
              gtin14, gtin_format, digital_link_uri, resolver_domain,
              batch_lot, serial_number, expiry_date,
-             fetched_at, confidence, degraded)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             category, sku, mpn, properties_json, links_json,
+             fetched_at, updated_at, confidence, degraded)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(barcode_normalized) DO UPDATE SET
             barcode=excluded.barcode, name=excluded.name,
             brand=excluded.brand, description=excluded.description,
@@ -120,29 +151,39 @@ def upsert(conn: sqlite3.Connection, product: Product) -> bool:
             batch_lot=excluded.batch_lot,
             serial_number=excluded.serial_number,
             expiry_date=excluded.expiry_date,
+            category=excluded.category, sku=excluded.sku, mpn=excluded.mpn,
+            properties_json=excluded.properties_json,
+            links_json=excluded.links_json,
             fetched_at=excluded.fetched_at,
+            updated_at=excluded.updated_at,
             confidence=excluded.confidence, degraded=excluded.degraded
         """,
         (
-            product.barcode_normalized,
-            product.barcode,
-            product.name,
-            product.brand,
-            product.description,
-            product.image_url,
-            product.image_local_path,
-            product.source,
-            product.source_url,
-            product.gtin14,
-            product.gtin_format,
-            product.digital_link_uri,
-            product.resolver_domain,
-            product.batch_lot,
-            product.serial_number,
-            product.expiry_date,
-            product.fetched_at,
-            product.confidence,
-            1 if product.degraded else 0,
+            stored.barcode_normalized,
+            stored.barcode,
+            stored.name,
+            stored.brand,
+            stored.description,
+            stored.image_url,
+            stored.image_local_path,
+            stored.source,
+            stored.source_url,
+            stored.gtin14,
+            stored.gtin_format,
+            stored.digital_link_uri,
+            stored.resolver_domain,
+            stored.batch_lot,
+            stored.serial_number,
+            stored.expiry_date,
+            stored.category,
+            stored.sku,
+            stored.mpn,
+            json.dumps([p.to_dict() for p in stored.properties], ensure_ascii=False),
+            json.dumps([link.to_dict() for link in stored.links], ensure_ascii=False),
+            stored.fetched_at,
+            stored.updated_at,
+            stored.confidence,
+            1 if stored.degraded else 0,
         ),
     )
     conn.commit()
@@ -157,7 +198,8 @@ def lookup_db(conn: sqlite3.Connection, barcode_normalized: str) -> Product | No
                image_url, image_local_path, source, source_url,
                gtin14, gtin_format, digital_link_uri, resolver_domain,
                batch_lot, serial_number, expiry_date,
-               fetched_at, confidence, degraded
+               category, sku, mpn, properties_json, links_json,
+               fetched_at, updated_at, confidence, degraded
         FROM products WHERE barcode_normalized = ?
         """,
         (barcode_normalized,),
@@ -181,9 +223,15 @@ def lookup_db(conn: sqlite3.Connection, barcode_normalized: str) -> Product | No
         batch_lot=row[13],
         serial_number=row[14],
         expiry_date=row[15],
-        fetched_at=row[16],
-        confidence=row[17],
-        degraded=bool(row[18]),
+        category=row[16],
+        sku=row[17],
+        mpn=row[18],
+        properties=json.loads(row[19] or "[]"),
+        links=json.loads(row[20] or "[]"),
+        fetched_at=row[21],
+        updated_at=row[22],
+        confidence=row[23],
+        degraded=bool(row[24]),
     )
 
 

@@ -29,7 +29,7 @@ import urllib.robotparser
 from html.parser import HTMLParser
 from typing import Any
 
-from product_lookup.schema import Product, _clean_text, _clean_url, normalize_barcode
+from product_lookup.schema import Product, _clean_text, _clean_url
 
 USER_AGENT = "product-lookup-poc/0.1.0 (private proof of concept; +personal use only)"
 MIN_INTERVAL_SECONDS = 1.0
@@ -120,6 +120,12 @@ def _product_from_json_ld(blocks: list[dict[str, Any]]) -> dict[str, Any] | None
             "brand": brand,
             "description": block.get("description"),
             "image_url": image,
+            # Dynamic layer, passed through as-is: Product.from_raw /
+            # __post_init__ canonicalizes names and drops bad entries.
+            "additionalProperty": block.get("additionalProperty"),
+            "sku": block.get("sku"),
+            "mpn": block.get("mpn"),
+            "category": block.get("category"),
         }
     return None
 
@@ -168,16 +174,21 @@ def lookup_url(code: str, url: str, timeout: float = 15.0) -> Product | None:
     if found is None or not _clean_text(found.get("name")):
         return None
     og_only = bool(found.pop("_og_only", False))
-    return Product(
-        barcode=str(code).strip(),
-        barcode_normalized=normalize_barcode(code),
-        name=html.unescape(_clean_text(found.get("name"))),
-        brand=_clean_text(found.get("brand")),
-        description=_clean_text(found.get("description")),
-        image_url=_clean_url(found.get("image_url")),
-        source_url=url,
+    return Product.from_raw(
+        str(code).strip(),
+        {
+            "name": html.unescape(_clean_text(found.get("name"))),
+            "brand": _clean_text(found.get("brand")),
+            "description": _clean_text(found.get("description")),
+            "image_url": _clean_url(found.get("image_url")),
+            "source_url": url,
+            "additionalProperty": found.get("additionalProperty"),
+            "sku": found.get("sku"),
+            "mpn": found.get("mpn"),
+            "category": found.get("category"),
+            "confidence": 0.6 if og_only else 0.8,
+        },
         source="generic_web",
-        confidence=0.6 if og_only else 0.8,
     )
 
 

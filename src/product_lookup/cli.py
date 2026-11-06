@@ -55,7 +55,10 @@ def cmd_lookup(args: argparse.Namespace) -> int:
         conn = open_db(_data_dir(args) / "products.db")
         upsert(conn, product)
         append_jsonl(_data_dir(args) / "products.jsonl", product)
-    print(json.dumps(product.to_dict(), indent=2, ensure_ascii=False))
+    if args.jsonld:
+        print(json.dumps(product.to_jsonld(), indent=2, ensure_ascii=False))
+    else:
+        print(json.dumps(product.to_dict(), indent=2, ensure_ascii=False))
     return 0
 
 
@@ -237,6 +240,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_lookup.add_argument("--download-image", action="store_true")
     p_lookup.add_argument("--no-api", action="store_true", help="skip the OpenFoodFacts API")
+    p_lookup.add_argument(
+        "--jsonld",
+        action="store_true",
+        help="print Schema.org + GS1 JSON-LD instead of the flat record",
+    )
     p_lookup.set_defaults(func=cmd_lookup)
 
     p_backfill = sub.add_parser("backfill", help="look up every barcode in a CSV")

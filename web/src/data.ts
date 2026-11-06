@@ -118,6 +118,11 @@ export const SCHEMA_FIELDS: SchemaField[] = [
   { field: "batch_lot", layer: "identity", type: "string", text: "AI 10 — batch / lot, a Digital Link key qualifier." },
   { field: "serial_number", layer: "identity", type: "string", text: "AI 21 — serial number, a Digital Link key qualifier." },
   { field: "expiry_date", layer: "identity", type: "string", text: "AI 17 — expiry, YYMMDD as printed." },
+  { field: "category", layer: "metadata", type: "string", text: "Product category (a GPC brick code when one is known). Free text for now — no invented taxonomy." },
+  { field: "sku", layer: "metadata", type: "string", text: "Stock Keeping Unit. Seller-specific, never a key." },
+  { field: "mpn", layer: "metadata", type: "string", text: "Manufacturer Part Number — manufacturer-scoped, a secondary identifier." },
+  { field: "properties", layer: "metadata", type: "PropertyValue[]", text: "Dynamic layer: Schema.org additionalProperty. Names are canonicalized (aliases collapse to one name); units use UN/CEFACT codes where one exists, unitText only otherwise." },
+  { field: "links", layer: "metadata", type: "Link[]", text: "External links as gs1:hasLink: a prefixed linkType (gs1:pip, gs1:instructions, …) plus an http(s) URL. Verify a new term at gs1.org/voc before adopting it." },
   { field: "name", layer: "metadata", type: "string", text: "Product name. Never invented; empty when no source has one." },
   { field: "brand", layer: "metadata", type: "string", text: "Brand name as the source reports it." },
   { field: "description", layer: "metadata", type: "string", text: "Short description, when a source provides one." },
@@ -128,7 +133,48 @@ export const SCHEMA_FIELDS: SchemaField[] = [
   { field: "confidence", layer: "provenance", type: "0.0 – 1.0", text: "1.0 for an exact barcode hit from a dataset or API; lower for generic-web extraction." },
   { field: "degraded", layer: "provenance", type: "boolean", text: "True when collection was throttled (429 / backoff). A hit rate measured while degraded is not a measurement." },
   { field: "fetched_at", layer: "provenance", type: "ISO timestamp", text: "When the record was produced." },
+  { field: "updated_at", layer: "provenance", type: "ISO timestamp", text: "Stamped when an existing row is re-written; equal to fetched_at on first insert." },
 ];
+
+export const SAMPLE_JSONLD = {
+  "@context": ["https://schema.org/", { gs1: "https://gs1.org/voc/" }],
+  "@type": ["Product", "gs1:Product"],
+  gtin14: "00888462052207",
+  sku: "APL-IPH-13-128-BLK",
+  name: "Apple iPhone 13 - 128GB Midnight",
+  description: "6.1-inch Super Retina XDR display, A15 Bionic chip...",
+  brand: { "@type": "Brand", name: "Apple" },
+  image: "https://example.com/images/iphone13.jpg",
+  category: "Smartphone",
+  additionalProperty: [
+    { "@type": "PropertyValue", name: "Storage Capacity", value: "128", unitText: "GB" },
+    {
+      "@type": "PropertyValue",
+      name: "Screen Size",
+      value: "6.1",
+      unitText: "Inches",
+      unitCode: "INH",
+    },
+    { "@type": "PropertyValue", name: "Color", value: "Midnight" },
+  ],
+  "gs1:hasLink": [
+    {
+      "@type": "gs1:Link",
+      "gs1:linkType": "gs1:instructions",
+      url: "https://support.apple.com/manuals/iphone",
+    },
+    {
+      "@type": "gs1:Link",
+      "gs1:linkType": "gs1:sustainabilityInfo",
+      url: "https://apple.com/environment/reports",
+    },
+  ],
+  metadata: {
+    created_at: "2026-11-06T00:00:00Z",
+    updated_at: "2026-11-06T00:00:00Z",
+    data_source: "user_contribution",
+  },
+};
 
 export const SAMPLE_PRODUCT = {
   barcode: "3017620422003",

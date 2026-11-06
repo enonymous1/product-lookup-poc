@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "product-lookup-poc"
-version = "0.2.0"
+version = "0.3.0"
 description = "Private proof-of-concept: barcode in, schematized product record out (name, brand, description, image)"
 readme = "README.md"
 license = "MIT"
