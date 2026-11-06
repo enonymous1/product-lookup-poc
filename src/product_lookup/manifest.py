@@ -16,7 +16,7 @@ jobs:
   by SHA-256, so a re-ingest of the same file is a no-op instead of
   a duplicate, and so ``manifest`` can join provenance to products.
 
-Recorded per source: kind (``opf_dump`` / ``usda_zip`` / ``usda_csv``
+Recorded per source: kind (``opf_dump`` / ``off_jsonl`` / ``usda_zip`` / ``usda_csv``
 / ``goupc_bulk``), original filename + path as supplied, download
 URL when you have one, size in bytes, SHA-256 of the file as
 ingested, rows seen / rows kept (named rows that entered the index),
@@ -165,12 +165,12 @@ def ingest_dump(
     manifest the file is *not* re-loaded — it is the same file you
     already ingested, even under a different filename.
     """
-    from product_lookup.schema import Product, normalize_barcode
+    from dataclasses import replace
+
     from product_lookup.store import open_db, upsert
 
     manifest_path = data_dir / "manifest.jsonl"
     kind = local_dump.detect_format(dump_path)
-    source = "usda" if kind.startswith("usda") else "opf_dump"
     checksum = sha256_of(dump_path)
     existing = already_ingested(manifest_path, checksum)
     if existing is not None:
@@ -179,20 +179,16 @@ def ingest_dump(
     conn = open_db(data_dir / "products.db")
     rows_seen = 0
     rows_kept = 0
-    for code, name, brand in local_dump.iter_dump_rows(dump_path):
+    for product in local_dump.iter_dump_products(dump_path):
         rows_seen += 1
-        key = normalize_barcode(code)
-        if not key or not name:
+        if not product.name:
             continue
-        product = Product(
-            barcode=code,
-            barcode_normalized=key,
-            name=name,
-            brand=brand,
-            source=source,
-            source_url=url,  # local path is NOT a URL; provenance lives in the manifest
-            confidence=1.0,
-        )
+        # Provenance: a JSONL product already carries its real OFF
+        # product URL. A CSV/USDA row only has the local path, so a
+        # user-supplied download --url replaces that (the path is
+        # not a URL, and the manifest holds the full provenance).
+        if url and not (product.source_url or "").startswith("http"):
+            product = replace(product, source_url=url)
         if upsert(conn, product):
             rows_kept += 1
     conn.close()

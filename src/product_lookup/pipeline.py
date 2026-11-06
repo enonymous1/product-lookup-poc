@@ -25,20 +25,10 @@ def _dump_lookup(dump_files: list[Path]) -> LookupFn:
     """Build a lookup over local dumps, first file wins per code."""
     index: dict[str, Product] = {}
     for dump in dump_files:
-        fmt = local_dump.detect_format(dump)
-        source = "usda" if fmt.startswith("usda") else "opf_dump"
-        for code, name, brand in local_dump.iter_dump_rows(dump):
-            key = normalize_barcode(code)
-            if key and key not in index and name:
-                index[key] = Product(
-                    barcode=code,
-                    barcode_normalized=key,
-                    name=name,
-                    brand=brand,
-                    source=source,
-                    source_url=str(dump),
-                    confidence=1.0,
-                )
+        for product in local_dump.iter_dump_products(dump):
+            key = product.barcode_normalized
+            if key and key not in index and product.name:
+                index[key] = product
     return lambda code: index.get(normalize_barcode(code))
 
 

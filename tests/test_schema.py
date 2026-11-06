@@ -12,6 +12,21 @@ def test_normalize_barcode_strips_leading_zeros_and_junk() -> None:
     assert normalize_barcode("000") == "0"
 
 
+def test_gtin14_derives_from_full_barcode_not_normalized() -> None:
+    # A real EAN-13 with leading zeros ("0000101209159", first line
+    # of the OFF JSONL dump) normalizes to 9 digits, which cannot be
+    # a GTIN. The identity layer must derive from the as-supplied
+    # barcode, where the full length survives.
+    product = Product(
+        barcode="0000101209159",
+        barcode_normalized=normalize_barcode("0000101209159"),
+        name="Bovetti spread",
+    )
+    assert product.barcode_normalized == "101209159"
+    assert product.gtin14 == "00000101209159"
+    assert product.gtin_format == "EAN-13"
+
+
 def test_product_rejects_bad_confidence_and_urls() -> None:
     with pytest.raises(ValueError):
         Product(barcode="123", barcode_normalized="123", name="x", confidence=1.5)

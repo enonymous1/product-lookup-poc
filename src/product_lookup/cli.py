@@ -266,7 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
         "ingest",
         help="ingest a dump file: checksum + load into products.db + record in manifest",
     )
-    p_ingest.add_argument("dump_file", help="OFF/OPF CSV[.gz] or USDA zip")
+    p_ingest.add_argument("dump_file", help="OFF/OPF CSV[.gz], OFF JSONL[.gz], or USDA zip")
     p_ingest.add_argument("--url", default="", help="download URL, for re-downloading later")
     p_ingest.add_argument(
         "--delete-source-after",

@@ -87,6 +87,35 @@ The generic-web extractor maps a page's JSON-LD
 export view that omits empty fields, so legacy JSON parsers can
 read `gtin14` and `name` while ignoring `@context`.
 
+## OFF JSONL dump reader (v0.4.0)
+
+The CSV dump is a flat table; the JSONL export is the same OFF data
+as structured objects, one per line, published nightly at
+`https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz`
+(~13.4 GB compressed, verified 2026-11-06). `ingest`, `lookup`,
+`measure` and `backfill` all accept it — detected by shape, not
+filename — and it maps onto the v2.1 dynamic layer instead of being
+flattened away:
+
+- `product_name` / `brands` / `generic_name` → name / brand /
+  description; `image_front_url` → image; `url` → source_url.
+- `categories` → `category` (first token, language tag stripped:
+  `en:Spreads` → `Spreads`).
+- properties: `nutriscore_grade` → "Nutri-Score" (A–E only),
+  `quantity` → "Quantity".
+- Deliberately not mapped: `nutriments` (hundreds of keys, needs
+  its own schema decision) and the `*_tags` / `*_hierarchy` fields.
+
+Two live-data catches, both fixed and regression-tested: the dump
+literally contains the placeholder strings `"null"` (categories)
+and `"unknown"` (nutriscore_grade) — both are dropped as missing,
+never stored. And codes with leading zeros (`0000101209159`)
+normalized to 9 digits, which cannot be a GTIN — the identity
+layer now derives `gtin14` / `gtin_format` from the as-supplied
+barcode, where the full length survives. The Parquet export stays
+out: it drops columns and needs `pyarrow`, which breaks the
+stdlib-only rule.
+
 ## Source priority
 
 1. **Ingested SQLite** (`data/products.db`) — dumps you already ingested.

@@ -330,15 +330,20 @@ class Product:
         if self.source_url and not self.source_url.startswith(("http://", "https://")):
             raise ValueError(f"source_url must be http(s): {self.source_url!r}")
         # --- Derive the GS1 identity layer (frozen dataclass: setattr) ---
-        digits = _DIGITS.sub("", self.barcode_normalized)
-        barcode_gtin14 = gs1.to_gtin14(self.barcode_normalized)
+        # Derive from the as-supplied barcode, NOT barcode_normalized:
+        # normalization strips leading zeros, so a real EAN-13 like
+        # "0000101209159" normalizes to 9 digits and to_gtin14 cannot
+        # make a GTIN from it (caught live on the OFF JSONL dump).
+        # The as-supplied spelling keeps the full length.
+        digits = _DIGITS.sub("", self.barcode)
+        barcode_gtin14 = gs1.to_gtin14(self.barcode)
         if self.gtin14 and barcode_gtin14 and self.gtin14 != barcode_gtin14:
             raise ValueError(f"gtin14 {self.gtin14!r} does not match barcode {self.barcode!r}")
         derived_gtin14 = self.gtin14 or barcode_gtin14
         if derived_gtin14:
             object.__setattr__(self, "gtin14", derived_gtin14)
         if not self.gtin_format:
-            fmt = gs1.gtin_format(self.barcode_normalized)
+            fmt = gs1.gtin_format(self.barcode)
             if not fmt and len(digits) == 11:
                 fmt = "UPC-A"  # check digit was stripped upstream
             object.__setattr__(self, "gtin_format", fmt)

@@ -8,6 +8,10 @@ once by hand and parsed locally.
 Supported inputs (detected by shape, not by filename):
 - ``off``: OFF / OPF CSV, tab- or comma-separated, ``code`` column;
   ``product_name`` / ``brands`` optional. ``.gz`` supported.
+- ``off_jsonl``: OFF JSONL dump, one JSON product object per line
+  (``.jsonl`` or ``.jsonl.gz``); see ``sources/off_jsonl.py`` for
+  the field mapping. Richer than the CSV — it carries images,
+  categories and Nutri-Score, mapped onto the v2.1 dynamic layer.
 - ``usda_zip``: FoodData Central zip with ``branded_food.csv``
   (``gtin_upc`` + brand) joined to ``food.csv`` descriptions by
   ``fdc_id``; falls back to ``short_description`` with no ``food.csv``.
@@ -23,13 +27,17 @@ from __future__ import annotations
 import csv
 import gzip
 import io
+import json
 import re
 import sys
 import zipfile
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
+
+if TYPE_CHECKING:
+    from product_lookup.schema import Product
 
 # Real dumps carry single fields past csv's 128 KB default. Capped,
 # not sys.maxsize: the limit is a C long, 32-bit on Windows, where
@@ -88,7 +96,7 @@ def _normalize_header(header: list[str]) -> list[str]:
 
 
 def detect_format(source: Path) -> str:
-    """Return ``off`` | ``usda_zip`` | ``usda_csv``; raise DumpError otherwise."""
+    """Return ``off`` | ``off_jsonl`` | ``usda_zip`` | ``usda_csv``; raise DumpError otherwise."""
     if not source.exists():
         raise DumpError(f"Dump file not found: {source}")
     if source.suffix.lower() == ".zip":
@@ -102,7 +110,18 @@ def detect_format(source: Path) -> str:
         raise DumpError(f"USDA zip needs a branded_food.csv entry: {source}; found: {names}")
     with _dump_text(source) as text:
         sample = text.read(8192)
-    first_line = sample.splitlines()[0] if sample else ""
+    first_line = next((line for line in sample.splitlines() if line.strip()), "")
+    # JSONL first: a JSON object line is not a CSV header, and the
+    # CSV sniff below would misread it. (Inline here, not via
+    # off_jsonl.is_off_jsonl — that module imports from this one.)
+    if first_line.lstrip().startswith("{"):
+        try:
+            parsed = json.loads(first_line)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict) and isinstance(parsed.get("code"), str):
+            return "off_jsonl"
+        raise DumpError(f"Dump starts with JSON but no 'code' field: {source}")
     reader = csv.reader(io.StringIO(first_line), delimiter=_sniff_delimiter(first_line))
     names = _normalize_header(next(reader, []))
     if "gtin_upc" in names:
@@ -215,6 +234,41 @@ def iter_usda_zip_rows(
                 yield (gtin, name, brand)
 
 
+def iter_dump_products(
+    source: Path, only_codes: Collection[str] | None = None
+) -> Iterator[Product]:
+    """Yield Products from any supported dump, first file wins per code.
+
+    JSONL dumps yield their full mapped Product (image, category,
+    properties). CSV / USDA dumps yield the flat (code, name, brand)
+    rows as Products with confidence 1.0. Callers that index several
+    files must dedupe by ``barcode_normalized`` themselves.
+    """
+    from product_lookup.schema import Product, normalize_barcode
+
+    fmt = detect_format(source)
+    if fmt == "off_jsonl":
+        from product_lookup.sources.off_jsonl import iter_off_jsonl_products
+
+        yield from iter_off_jsonl_products(source, only_codes)
+        return
+    for code, name, brand in iter_dump_rows(source, only_codes):
+        key = normalize_barcode(code)
+        if key and name:
+            yield Product(
+                barcode=code,
+                barcode_normalized=key,
+                name=name,
+                brand=brand,
+                source="usda" if fmt.startswith("usda") else "opf_dump",
+                # Local path is NOT a URL (and Product rejects non-http
+                # source_url): provenance lives in the manifest, and
+                # ingest_dump stamps the --url here when one is given.
+                source_url="",
+                confidence=1.0,
+            )
+
+
 def iter_dump_rows(
     source: Path, only_codes: Collection[str] | None = None
 ) -> Iterator[tuple[str, str, str]]:
@@ -224,5 +278,12 @@ def iter_dump_rows(
         yield from iter_usda_zip_rows(source, only_codes)
     elif fmt == "usda_csv":
         yield from iter_usda_csv_rows(source, only_codes)
+    elif fmt == "off_jsonl":
+        # JSONL has no flat rows: the product iterator is the API.
+        # Keep this function tuple-shaped for its CSV/USDA callers.
+        from product_lookup.sources.off_jsonl import iter_off_jsonl_products
+
+        for product in iter_off_jsonl_products(source, only_codes):
+            yield (product.barcode, product.name, product.brand)
     else:
         yield from iter_off_rows(source, only_codes)
