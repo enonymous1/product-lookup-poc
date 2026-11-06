@@ -36,6 +36,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 from dataclasses import dataclass, field
+from datetime import date
 
 _DIGITS = re.compile(r"[^0-9]")
 
@@ -84,7 +85,7 @@ def to_gtin14(code: str) -> str:
     Valid GTIN-8/12/13/14: left-pad with zeros to 14 digits.
     An 11-digit UPC (check digit stripped upstream): reconstruct the
     check digit first, then pad. Anything else: ``""`` — the caller
-    keeps the stripped ``barcode_normalized`` form instead.
+    keeps the barcode as supplied, without a canonical key.
     """
     digits = _DIGITS.sub("", str(code).strip())
     if not digits:
@@ -101,6 +102,8 @@ def _yymmdd_to_iso(value: str) -> str:
 
     GS1 dates use 00 for an unspecified day; this POC returns the
     raw value unchanged in that case rather than inventing a day.
+    A day that cannot exist (Feb 30, Apr 31) is also returned raw —
+    the dump printed it, so the dump's value is what we keep.
     """
     if len(value) != 6 or not value.isdigit():
         return value
@@ -111,7 +114,9 @@ def _yymmdd_to_iso(value: str) -> str:
         # Last day of the month, without importing calendar math here:
         # keep it explicit so a reader never mistakes it for the 1st.
         return f"{year:04d}-{month:02d} (end of month)"
-    if not 1 <= day <= 31:
+    try:
+        date(year, month, day)
+    except ValueError:
         return value
     return f"{year:04d}-{month:02d}-{day:02d}"
 

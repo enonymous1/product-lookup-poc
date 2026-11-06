@@ -17,14 +17,20 @@ and never logs it — do not retrofit a key into this file.
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
-from product_lookup.schema import Product, normalize_barcode
+from product_lookup.schema import Product, clean_url, normalize_barcode
 
 
-def iter_bulk_rows(export_csv: Path) -> Any:
-    """Yield Product records from a hand-downloaded Go-UPC bulk export."""
+def iter_bulk_rows(export_csv: Path) -> Iterator[Product]:
+    """Yield Product records from a hand-downloaded Go-UPC bulk export.
+
+    One bad row must not kill the whole import: a row with a bad
+    image URL or a barcode with no digits is skipped, not raised —
+    a bulk export is untrusted input, and the caller is ingesting
+    thousands of rows in one pass.
+    """
     with export_csv.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         for row in reader:
@@ -32,13 +38,16 @@ def iter_bulk_rows(export_csv: Path) -> Any:
             name = (row.get("name") or row.get("title") or "").strip()
             if not barcode or not name:
                 continue
-            yield Product(
-                barcode=barcode,
-                barcode_normalized=normalize_barcode(barcode),
-                name=name,
-                brand=(row.get("brand") or "").strip(),
-                description=(row.get("description") or "").strip(),
-                image_url=(row.get("image_url") or row.get("image") or "").strip(),
-                source="goupc_bulk",
-                confidence=1.0,
-            )
+            try:
+                yield Product(
+                    barcode=barcode,
+                    barcode_normalized=normalize_barcode(barcode),
+                    name=name,
+                    brand=(row.get("brand") or "").strip(),
+                    description=(row.get("description") or "").strip(),
+                    image_url=clean_url(row.get("image_url") or row.get("image")),
+                    source="goupc_bulk",
+                    confidence=1.0,
+                )
+            except ValueError:
+                continue

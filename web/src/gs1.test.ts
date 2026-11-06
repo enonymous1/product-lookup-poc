@@ -6,6 +6,7 @@ import {
   isValidGtin,
   parseDigitalLink,
   toGtin14,
+  yymmddToIso,
 } from "./gs1";
 
 // Mirrors tests/test_gs1.py — the two implementations must agree.
@@ -31,6 +32,13 @@ describe("GS1 check digits", () => {
     expect(toGtin14("04900005010")).toBe("00049000050103");
     expect(toGtin14("not-a-code")).toBe("");
     expect(toGtin14("3017620422004")).toBe("");
+  });
+
+  it("keeps impossible dates raw instead of rolling them over", () => {
+    expect(yymmddToIso("260230")).toBe("260230");
+    expect(yymmddToIso("260431")).toBe("260431");
+    expect(yymmddToIso("260228")).toBe("2026-02-28");
+    expect(yymmddToIso("271200")).toBe("2027-12 (end of month)");
   });
 });
 

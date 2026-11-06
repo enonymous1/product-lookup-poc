@@ -155,7 +155,7 @@ class Link:
 
     def __post_init__(self) -> None:
         link_type = str(self.link_type).strip()
-        url = _clean_url(self.url)
+        url = clean_url(self.url)
         if not _LINK_TYPE.match(link_type):
             raise ValueError(f"link_type must be prefixed, e.g. gs1:pip: {link_type!r}")
         if not url:
@@ -224,8 +224,13 @@ def normalize_barcode(raw: str) -> str:
     return digits.lstrip("0") or ("0" if digits else "")
 
 
-def _clean_text(value: Any) -> str:
-    """Nullable-field filter: None / blank / non-string -> ``""``."""
+def clean_text(value: Any) -> str:
+    """Nullable-field filter: None / blank / non-string -> ``""``.
+
+    Public on purpose: the source adapters share this boundary
+    (it used to be a private ``_clean_text`` imported across
+    modules, which is how a helper ends up with two spellings).
+    """
     if value is None:
         return ""
     if isinstance(value, str):
@@ -233,9 +238,9 @@ def _clean_text(value: Any) -> str:
     return str(value).strip()
 
 
-def _clean_url(value: Any) -> str:
+def clean_url(value: Any) -> str:
     """A URL is kept only when it is http(s); anything else is dropped."""
-    text = _clean_text(value)
+    text = clean_text(value)
     if text.startswith(("http://", "https://")):
         return text
     return ""
@@ -455,25 +460,25 @@ class Product:
         return cls(
             barcode=str(barcode).strip(),
             barcode_normalized=normalize_barcode(barcode),
-            name=_clean_text(raw.get("name") or raw.get("product_name")),
-            brand=_clean_text(raw.get("brand") or raw.get("brands")),
-            description=_clean_text(raw.get("description")),
-            image_url=_clean_url(raw.get("image_url") or raw.get("image_front_url")),
-            image_local_path=_clean_text(raw.get("image_local_path")),
-            source_url=_clean_url(raw.get("source_url") or raw.get("url")),
-            gtin14=_clean_text(raw.get("gtin14")),
-            digital_link_uri=_clean_url(raw.get("digital_link_uri") or raw.get("digital_link")),
-            resolver_domain=_clean_text(raw.get("resolver_domain")),
-            batch_lot=_clean_text(raw.get("batch_lot")),
-            serial_number=_clean_text(raw.get("serial_number") or raw.get("serial")),
-            expiry_date=_clean_text(raw.get("expiry_date") or raw.get("expiry")),
-            category=_clean_text(raw.get("category")),
-            sku=_clean_text(raw.get("sku")),
-            mpn=_clean_text(raw.get("mpn")),
+            name=clean_text(raw.get("name") or raw.get("product_name")),
+            brand=clean_text(raw.get("brand") or raw.get("brands")),
+            description=clean_text(raw.get("description")),
+            image_url=clean_url(raw.get("image_url") or raw.get("image_front_url")),
+            image_local_path=clean_text(raw.get("image_local_path")),
+            source_url=clean_url(raw.get("source_url") or raw.get("url")),
+            gtin14=clean_text(raw.get("gtin14")),
+            digital_link_uri=clean_url(raw.get("digital_link_uri") or raw.get("digital_link")),
+            resolver_domain=clean_text(raw.get("resolver_domain")),
+            batch_lot=clean_text(raw.get("batch_lot")),
+            serial_number=clean_text(raw.get("serial_number") or raw.get("serial")),
+            expiry_date=clean_text(raw.get("expiry_date") or raw.get("expiry")),
+            category=clean_text(raw.get("category")),
+            sku=clean_text(raw.get("sku")),
+            mpn=clean_text(raw.get("mpn")),
             properties=_parse_properties(raw),
             links=_parse_links(raw),
-            fetched_at=_clean_text(raw.get("fetched_at")),
-            updated_at=_clean_text(raw.get("updated_at")),
+            fetched_at=clean_text(raw.get("fetched_at")),
+            updated_at=clean_text(raw.get("updated_at")),
             source=source,
             confidence=float(raw.get("confidence", 1.0)),
             degraded=bool(raw.get("degraded", False)),

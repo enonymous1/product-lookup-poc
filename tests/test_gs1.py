@@ -11,6 +11,16 @@ NUTELLA = "3017620422003"
 NUTELLA_GTIN14 = "03017620422003"
 
 
+def test_yymmdd_rejects_impossible_days() -> None:
+    # Feb 30 and Apr 31 are not dates: the raw value is kept, not
+    # silently converted into a different real date (Mar 2 / May 1).
+    assert gs1._yymmdd_to_iso("260230") == "260230"
+    assert gs1._yymmdd_to_iso("260431") == "260431"
+    assert gs1._yymmdd_to_iso("260228") == "2026-02-28"
+    assert gs1._yymmdd_to_iso("271231") == "2027-12-31"
+    assert gs1._yymmdd_to_iso("271200") == "2027-12 (end of month)"
+
+
 def test_check_digit_and_format() -> None:
     assert gs1.gs1_check_digit("301762042200") == "3"
     assert gs1.is_valid_gtin(NUTELLA) is True

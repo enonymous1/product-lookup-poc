@@ -17,28 +17,25 @@ throttled is a collection failure, not a finding.
 from __future__ import annotations
 
 import json
-import time
 import urllib.error
 import urllib.request
 from typing import Any
 
-from product_lookup.schema import Product, _clean_text, _clean_url, normalize_barcode
+from product_lookup import USER_AGENT
+from product_lookup.pacing import Pacer
+from product_lookup.schema import Product, clean_text, clean_url, normalize_barcode
 
 OFF_API = "https://world.openfoodfacts.org/api/v2/product"
 OFF_FIELDS = "product_name,brands,image_url,image_front_url,url"
-USER_AGENT = "product-lookup-poc/0.1.0 (private offline proof of concept)"
 MIN_INTERVAL_SECONDS = 1.0
 
-_last_call: float = 0.0
+# One shared pacer for this client (see pacing.py): 1 req/s, and the
+# pacing lives here so every caller inherits it.
+_pacer = Pacer(MIN_INTERVAL_SECONDS)
 
 
 def _pace() -> None:
-    global _last_call
-    now = time.monotonic()
-    wait = MIN_INTERVAL_SECONDS - (now - _last_call)
-    if wait > 0:
-        time.sleep(wait)
-    _last_call = time.monotonic()
+    _pacer.wait()
 
 
 def fetch_raw(code: str, timeout: float = 10.0) -> tuple[dict[str, Any] | None, bool]:
@@ -68,16 +65,16 @@ def lookup(code: str) -> Product | None:
     product, degraded = fetch_raw(code)
     if product is None:
         return None
-    name = _clean_text(product.get("product_name"))
+    name = clean_text(product.get("product_name"))
     if not name:
         return None
     return Product(
         barcode=str(code).strip(),
         barcode_normalized=normalize_barcode(code),
         name=name,
-        brand=_clean_text(product.get("brands")),
-        image_url=_clean_url(product.get("image_front_url") or product.get("image_url")),
-        source_url=_clean_url(product.get("url"))
+        brand=clean_text(product.get("brands")),
+        image_url=clean_url(product.get("image_front_url") or product.get("image_url")),
+        source_url=clean_url(product.get("url"))
         or f"https://world.openfoodfacts.org/product/{code}",
         source="openfoodfacts",
         confidence=1.0,

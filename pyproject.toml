@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "product-lookup-poc"
-version = "0.4.0"
+version = "0.4.1"
 description = "Private proof-of-concept: barcode in, schematized product record out (name, brand, description, image)"
 readme = "README.md"
 license = "MIT"
@@ -26,6 +26,9 @@ product-lookup = "product_lookup.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+product_lookup = ["py.typed"]
 
 [tool.ruff]
 line-length = 100

@@ -1,15 +1,20 @@
 # product-lookup-poc
 
-Private proof of concept: **barcode in, schematized product record out**
-— name, brand, description, image. Stdlib only, no server, everything
-stays in `./data` on your own machine.
+> **Barcode in, schematized product record out.** A private, offline-first
+> proof of concept: name, brand, description, image — with the provenance
+> of every answer recorded. Stdlib only, no server, no account, no key.
 
-There is also a static frontend in `web/` — the GS1 story, the schema
-v2 reference, and a live GS1 Digital Link parser demo. It is a story
-and a reference, not a lookup service: the lookup stays in this CLI,
-locally. See `web/README.md`.
+![Architecture: sources → pipeline → schema → store, with the ingest manifest as a provenance side-channel](docs/assets/architecture.svg)
 
-## The schema
+## Description
+
+A barcode is a key, not a product. This project looks that key up in open
+data first, returns one record in one schema, and proves where it came
+from. It exists because the universal open product databases failed three
+times (Product Open Data stalled, Datakick shut down in 2020, Brocade.io
+was archived in 2025) — on server costs, data pollution, and no B2B
+incentive. This one is deliberately small, private, and local: it looks
+things up, it does not publish a registry.
 
 Every source produces the same `Product`:
 
@@ -24,6 +29,8 @@ Every source produces the same `Product`:
   "image_local_path": "data/images/49000050103-abc123.jpg",
   "source": "openfoodfacts",
   "source_url": "https://world.openfoodfacts.org/product/049000050103",
+  "gtin14": "00049000050103",
+  "gtin_format": "UPC-A",
   "fetched_at": "2026-11-06T…",
   "confidence": 1.0,
   "degraded": false
@@ -35,94 +42,14 @@ blanks are filtered at the schema boundary, and a record that violates
 its invariants (bad confidence, non-http URL, no digits in the barcode)
 raises instead of being written.
 
-## Schema v2: GS1 identity layer
-
-On top of the metadata fields above, every record now carries an
-identity layer (`src/product_lookup/gs1.py`):
-
-- `gtin14` — canonical key: any valid GTIN-8 / UPC-A / EAN-13 /
-  GTIN-14, left-padded to 14 digits, check digit validated with the
-  GS1 Mod-10 algorithm. An 11-digit UPC (check digit stripped
-  upstream) is reconstructed first.
-- `gtin_format` — `EAN-8` | `UPC-A` | `EAN-13` | `GTIN-14`.
-- `digital_link_uri` — **derived** from `gtin14` + `resolver_domain`,
-  never the primary key. A resolver can move; a GTIN cannot.
-- `resolver_domain`, `batch_lot` (AI 10), `serial_number` (AI 21),
-  `expiry_date` (AI 17, YYMMDD as printed).
-
-Try it: `product-lookup gs1 3017620422003 --domain id.brand.com`, or
-`product-lookup gs1 https://id.brand.com/01/03017620422003/10/LOT42?17=271231`
-to parse a Digital Link back into its Application Identifiers. The
-same logic lives in TypeScript in `web/src/gs1.ts`, tested against
-the Python side.
-
-The Digital Link is an addressing grammar, not a product schema:
-it says where a product resolves, not what it is. Name, brand, and
-image still come from OFF / OPF / USDA — never from a gated GS1
-registry.
-
-## Schema v2.1: dynamic layer + JSON-LD export
-
-Rigid core columns stay rigid. Category-specific data lives in a
-dynamic layer, exported as Schema.org `Product` + GS1 Web
-Vocabulary JSON-LD (`product-lookup lookup <barcode> --jsonld`):
-
-- `properties` — `additionalProperty` entries (`PropertyValue`:
-  name/value/unit). Names are canonicalized through a small alias
-  table ("storage" → "Storage Capacity", "colour" → "Color"); units
-  use UN/CEFACT Rec 20 codes where one exists (Inches → `INH`,
-  g → `GRM`), otherwise `unitText` only — no invented codes.
-- `links` — `gs1:hasLink` entries: a prefixed `linkType`
-  (`gs1:pip`, `gs1:instructions`, …) plus an http(s) URL. Verify a
-  new term at `gs1.org/voc` before adopting it.
-- `category` (a GPC brick code when known), `sku` (seller-specific,
-  never a key), `mpn`, `updated_at` (stamped on re-write;
-  `fetched_at` stays as created_at).
-
-Stored in SQLite as JSON text (`properties_json`, `links_json` —
-SQLite has no JSONB; `json_extract()` covers what this POC needs).
-The generic-web extractor maps a page's JSON-LD
-`additionalProperty` / `sku` / `mpn` / `category` straight through.
-`to_dict()` stays the flat canonical record; `to_jsonld()` is an
-export view that omits empty fields, so legacy JSON parsers can
-read `gtin14` and `name` while ignoring `@context`.
-
-## OFF JSONL dump reader (v0.4.0)
-
-The CSV dump is a flat table; the JSONL export is the same OFF data
-as structured objects, one per line, published nightly at
-`https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz`
-(~13.4 GB compressed, verified 2026-11-06). `ingest`, `lookup`,
-`measure` and `backfill` all accept it — detected by shape, not
-filename — and it maps onto the v2.1 dynamic layer instead of being
-flattened away:
-
-- `product_name` / `brands` / `generic_name` → name / brand /
-  description; `image_front_url` → image; `url` → source_url.
-- `categories` → `category` (first token, language tag stripped:
-  `en:Spreads` → `Spreads`).
-- properties: `nutriscore_grade` → "Nutri-Score" (A–E only),
-  `quantity` → "Quantity".
-- Deliberately not mapped: `nutriments` (hundreds of keys, needs
-  its own schema decision) and the `*_tags` / `*_hierarchy` fields.
-
-Two live-data catches, both fixed and regression-tested: the dump
-literally contains the placeholder strings `"null"` (categories)
-and `"unknown"` (nutriscore_grade) — both are dropped as missing,
-never stored. And codes with leading zeros (`0000101209159`)
-normalized to 9 digits, which cannot be a GTIN — the identity
-layer now derives `gtin14` / `gtin_format` from the as-supplied
-barcode, where the full length survives. The Parquet export stays
-out: it drops columns and needs `pyarrow`, which breaks the
-stdlib-only rule.
-
-## Source priority
+### Source priority (first hit wins)
 
 1. **Ingested SQLite** (`data/products.db`) — dumps you already ingested.
    This is what makes deleting the big files safe.
 2. **Local dumps** (`--dump`, repeatable, first file wins) — OpenFoodFacts /
-   Open Products Facts CSV (`.gz` ok) and USDA FoodData Central zips.
-   Downloaded once by hand, parsed locally, no key, no rate limit.
+   Open Products Facts CSV (`.gz` ok), OFF JSONL (`.jsonl.gz`), and USDA
+   FoodData Central zips. Downloaded once by hand, parsed locally, no key,
+   no rate limit.
 3. **OpenFoodFacts API** — free, no key, food-only, no pricing. 1 req/s,
    pacing inside the client. A 429 marks the run `degraded`.
 4. **Generic web** (`lookup <barcode> --url <page>`) — JSON-LD `Product`
@@ -132,10 +59,129 @@ stdlib-only rule.
 5. **Go-UPC bulk** — stub only. The API ($74.95/mo) is not wired up;
    the bulk path reads a hand-downloaded bulk-export CSV. No key stored.
 
-## Ingesting large files — and deleting them after
+### The schema, in three layers
 
-This is the part that saves disk. Dumps are GBs; you do not want to
-keep them around after ingestion.
+- **Core** (`schema.py`): barcode, normalized barcode, name, brand,
+  description, image URL / local path, source, source URL, confidence,
+  degraded flag, fetched/updated timestamps.
+- **GS1 identity layer, v2** (`gs1.py`): `gtin14` — the canonical key,
+  any valid GTIN-8 / UPC-A / EAN-13 / GTIN-14 left-padded to 14 digits,
+  check digit validated with the GS1 Mod-10 algorithm (an 11-digit UPC
+  with its check digit stripped upstream is reconstructed first);
+  `gtin_format`; `digital_link_uri` — **derived** from `gtin14` plus a
+  resolver domain, never the primary key (a resolver can move; a GTIN
+  cannot); `resolver_domain`, `batch_lot` (AI 10), `serial_number`
+  (AI 21), `expiry_date` (AI 17, YYMMDD as printed). The same logic lives
+  in TypeScript in `web/src/gs1.ts`, tested against the Python side.
+  Try it: `product-lookup gs1 3017620422003 --domain id.brand.com`, or
+  `product-lookup gs1 https://id.brand.com/01/03017620422003/10/LOT42?17=271231`.
+- **Dynamic layer + JSON-LD, v2.1**: rigid core columns stay rigid;
+  category-specific data lives in `properties` (Schema.org
+  `additionalProperty`, names canonicalized through an alias table —
+  "storage" → "Storage Capacity", "colour" → "Color" — units as
+  UN/CEFACT Rec 20 codes where one exists, `unitText` only otherwise)
+  and `links` (`gs1:hasLink`, prefixed `linkType` + http(s) URL),
+  plus `category`, `sku` (seller-specific, never a key), `mpn`, and
+  `updated_at`. Stored in SQLite as JSON text (`properties_json`,
+  `links_json` — SQLite has no JSONB; `json_extract()` covers what
+  this POC needs). `product-lookup lookup <barcode> --jsonld` prints
+  the Schema.org Product + GS1 Web Vocabulary export; `to_dict()`
+  stays the flat canonical record.
+
+### The static frontend
+
+`web/` is a Vite + TypeScript static site — the GS1 story (1973–2027),
+the schema reference, and a live Digital Link parser demo. It is a
+story and a reference, not a lookup service: the lookup stays in this
+CLI, locally. See `web/README.md`.
+
+![The static frontend: hero, the case for the project, and the 1973–2027 GS1 timeline](docs/assets/web-frontend.png)
+
+### What this is not
+
+- Not a retailer scraper. Live scraping is the last adapter, generic
+  markup only, robots-respecting, and off by default.
+- Not a pricing source. OFF/OPF/USDA carry no retail prices; pricing
+  belongs in the inventory layer, as in the 208-scan dashboard.
+- Not a public service. Private POC, local data only.
+
+## Prerequisites
+
+- **Python 3.10+** (3.10, 3.11, 3.12 in CI, on Ubuntu and Windows).
+  Runtime is stdlib only — no third-party packages to install for the
+  CLI itself.
+- **pip** (or `pipx` / `venv` of your choice) for the editable install
+  and dev tools.
+- **Node 20+ and npm** — only for the `web/` frontend (`npm ci`,
+  `npm test`, `npm run build`).
+- **Disk space, if you ingest dumps**: the OFF JSONL dump is ~13.4 GB
+  compressed; the Open Library editions dump (a planned source) is
+  ~9.2 GB. Ingest, then delete the source — that workflow is the
+  point of the manifest (below).
+- **No accounts, keys, or paid services.** The OFF API needs no key
+  (send a User-Agent; the client does). The Go-UPC live API is
+  deliberately not wired up.
+
+## Installation
+
+```powershell
+git clone https://github.com/enonymous1/product-lookup-poc.git
+cd product-lookup-poc
+
+# Runtime only (stdlib — nothing else to install)
+pip install -e .
+
+# With dev tools (pytest, ruff, mypy)
+pip install -e ".[dev]"
+
+product-lookup --version
+product-lookup lookup 3017620422003
+```
+
+The sample barcodes in `sample/barcodes.csv` (Coca-Cola, Nutella, …)
+work against the live OFF API with no setup — expect some misses;
+that is what `measure` is for.
+
+## Local Development
+
+```powershell
+# Run the gates (all of them, unpiped — piping through tail masks exit codes)
+python -m pytest -q
+ruff check src tests && ruff format --check src tests
+mypy src
+
+# The frontend (from web/)
+cd web
+npm install
+npm test
+npm run build
+npm run dev        # local preview server
+```
+
+### Commands
+
+```powershell
+# One barcode (API + ingested DB; --save writes products.db + products.jsonl)
+product-lookup lookup 3017620422003 --save
+
+# Same record as Schema.org + GS1 JSON-LD
+product-lookup lookup 3017620422003 --jsonld
+
+# Backfill a CSV of barcodes
+product-lookup backfill sample\barcodes.csv --download-images
+
+# Measure before you build on a source: hit rate per source on N codes.
+# A degraded (throttled) run is labelled, not trusted as a measurement.
+product-lookup measure sample\barcodes.csv --limit 100 --output data\measure.csv
+
+# GTIN tools
+product-lookup gs1 3017620422003 --domain id.brand.com
+product-lookup gs1 https://id.brand.com/01/03017620422003/10/LOT42?17=271231
+```
+
+### Ingesting large files — and deleting them after
+
+Dumps are GBs; you do not want to keep them around after ingestion.
 
 ```powershell
 # 1. Ingest: checksum + size + row counts recorded, rows loaded into SQLite
@@ -155,68 +201,111 @@ product-lookup --data-dir data manifest --verify
 
 Re-ingesting the same file (same SHA-256, even under a different
 filename) is detected and skipped — no duplicates, no re-load.
-Re-downloading from the recorded URL later and ingesting again is
-also a no-op for the same reason.
-
 `data/manifest.jsonl` is the history: one line per ingestion, never
 rewritten. `products.db` table `ingested_sources` mirrors it, keyed
 by SHA-256, so provenance travels with the database.
 
-## Commands
-
-```powershell
-pip install -e ".[dev]"
-
-# One barcode (API + ingested DB; --save writes products.db + products.jsonl)
-product-lookup lookup 3017620422003 --save
-
-# Backfill a CSV of barcodes
-product-lookup backfill sample\barcodes.csv --download-images
-
-# Measure before you build on a source: hit rate per source on N codes.
-# A degraded (throttled) run is labelled, not trusted as a measurement.
-product-lookup measure sample\barcodes.csv --limit 100 --output data\measure.csv
-
-# Ingest + manifest (see above)
-product-lookup ingest <dump-file> [--url URL] [--delete-source-after]
-product-lookup manifest [--verify]
-```
-
-`sample/barcodes.csv` has 5 sample barcodes (Coca-Cola, Nutella, …) to
-try `lookup` / `measure` against the live OFF API — expect some
-misses; that is what `measure` is for.
-
-## Layout
+### Layout
 
 ```
 src/product_lookup/
   schema.py            # Product dataclass + normalize + null filtering
-  pipeline.py          # first hit wins, in priority order
+  gs1.py               # GTIN check digits, GTIN-14, Digital Link
+  pacing.py            # shared 1 req/s pacer for the live clients
+  pipeline.py          # first hit wins, in priority order; cached dump index
   store.py             # SQLite + JSONL + image download
   manifest.py          # ingest provenance: URL, size, SHA-256, row counts
   measure.py           # hit-rate report on a sample
-  cli.py               # lookup / backfill / measure / ingest / manifest
+  cli.py               # lookup / backfill / measure / ingest / manifest / gs1
   sources/
-    local_dump.py      # OFF/OPF CSV + USDA zip (offline)
+    local_dump.py      # OFF/OPF CSV + USDA zip + JSONL detection (offline)
+    off_jsonl.py       # OFF JSONL dump reader (streaming)
     openfoodfacts.py   # OFF API v2 (live shape verified 2026-11-06)
     generic_web.py     # JSON-LD / Open Graph only
     goupc.py           # bulk-export reader (stub, no live API)
 tests/                 # pytest; fixtures are tiny hand-made dumps
+web/                   # Vite + TypeScript static frontend
+docs/
+  assets/              # architecture.svg, web-frontend.png (real captures)
+  review-2026-11-06.md # staff review: findings, fixes, open recommendations
 ```
 
-## What this is not
+### Conventions that matter
 
-- Not a retailer scraper. Live scraping is the last adapter, generic
-  markup only, robots-respecting, and off by default.
-- Not a pricing source. OFF/OPF/USDA carry no retail prices; pricing
-  belongs in the inventory layer, as in the 208-scan dashboard.
-- Not a public service. Private POC, local data only.
+- **Measure before you build on a source.** `measure` on a sample
+  first; a hit rate measured while throttled is a collection failure,
+  not a finding. (The Nudger lesson: a 35M-row dataset that yields
+  18 hits is not a source, it is a cost.)
+- **Never guess a barcode.** Imports fill blanks and never overwrite
+  hand-typed data; `gtin14` derives from the as-supplied barcode,
+  not the zero-stripped normalized form.
+- **Cross-platform by construction**: compare `Path` objects, never
+  `str(Path)`; CSVs opened `newline=""`, written with
+  `lineterminator="\n"`; `csv.field_size_limit` capped at
+  `2**31 - 1` (Windows C-long overflow lesson).
+- **No scraping of Verified by GS1** — its terms prohibit extracting
+  data to build a competing registry. Generic, robots-respecting
+  methods only.
+
+## Deployment
+
+There is no server to deploy. The two shippable pieces are the CLI
+and the static site.
+
+### The CLI (this repo)
+
+This is a private POC, not a published package — there is no PyPI
+release. "Deploying" it means getting it onto a machine that does
+lookups:
+
+```powershell
+# On the target machine (Windows PowerShell shown; same on Linux/macOS)
+git clone https://github.com/enonymous1/product-lookup-poc.git
+cd product-lookup-poc
+pip install -e .
+product-lookup lookup 3017620422003
+```
+
+Copy `data/products.db` (plus `data/manifest.jsonl`) to move an
+already-ingested catalog between machines — the dumps themselves do
+not need to travel.
+
+### The static frontend (GitHub Pages)
+
+`web/` deploys itself on every push to `main` via
+`.github/workflows/web.yml`: `npm ci` → `npm test` → `npm run build`
+→ upload `web/dist` as a Pages artifact → deploy. One-time setup
+after the repo exists on GitHub:
+
+1. Create the repo and push (see below).
+2. Settings → Pages → Source: **GitHub Actions**.
+3. Push to `main`; the site appears at
+   `https://enonymous1.github.io/product-lookup-poc/`.
+
+The site is fully static (`base: './'`, no backend, no lookup
+service) — it works from any static host, not just Pages.
+
+### Pushing this repo (maintainer steps)
+
+Pushes are done by hand, from a fresh extraction of the release zip,
+never by automation:
+
+```powershell
+# Extract product-lookup-poc-git.zip to an EMPTY folder, then:
+cd product-lookup-poc
+git log --oneline -1          # confirm the tip is the release commit
+git remote add origin https://github.com/enonymous1/product-lookup-poc.git
+git push -u origin main
+```
+
+Check `git ls-remote` first if the remote already exists; do not
+force-push if it has moved. The zip is built with a Python `zipfile`
+walk (never `git archive`) so it includes `.git`.
 
 ## Planned sources (evaluated 2026-11-06, not built)
 
 Sector-specific dumps, in build order. Each one gets measured
-before an adapter is built — the Nudger lesson: a 35M-row dataset
-that yields 18 hits is not a source, it is a cost.
+before an adapter is built.
 
 1. **MusicBrainz** (music) — next. Core dump `mbdump.tar.bz2` is
    CC0, snapshots twice a week; releases carry barcode, title,

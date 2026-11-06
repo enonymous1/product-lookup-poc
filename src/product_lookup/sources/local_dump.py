@@ -45,8 +45,6 @@ if TYPE_CHECKING:
 # at import — see 208-scan comparison.py).
 csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
-USER_AGENT = "product-lookup-poc/0.1.0 (private offline proof of concept)"
-
 
 class DumpError(ValueError):
     """A dump file is missing or in an unrecognized shape."""
@@ -248,6 +246,9 @@ def iter_dump_products(
 
     fmt = detect_format(source)
     if fmt == "off_jsonl":
+        # Deferred import: off_jsonl imports the _wanted_codes /
+        # _matchable helpers from this module, so a top-level import
+        # would be circular. Same reason Product is imported here.
         from product_lookup.sources.off_jsonl import iter_off_jsonl_products
 
         yield from iter_off_jsonl_products(source, only_codes)

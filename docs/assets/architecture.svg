@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="560" viewBox="0 0 920 560" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect width="920" height="560" fill="#ffffff"/>
+  <text x="460" y="28" text-anchor="middle" font-size="18" font-weight="700" fill="#111">product-lookup-poc — how a barcode becomes a record</text>
+
+  <!-- Sources column -->
+  <text x="20" y="60" font-size="12" font-weight="700" fill="#666">SOURCES (first hit wins, top to bottom)</text>
+  <g font-size="13" fill="#111">
+    <rect x="20" y="70" width="220" height="52" rx="6" fill="#eef4ff" stroke="#9db8e8"/>
+    <text x="32" y="91" font-weight="700">Ingested SQLite</text>
+    <text x="32" y="109" font-size="12" fill="#444">data/products.db — dumps already ingested</text>
+    <rect x="20" y="132" width="220" height="52" rx="6" fill="#eef4ff" stroke="#9db8e8"/>
+    <text x="32" y="153" font-weight="700">Local dumps</text>
+    <text x="32" y="171" font-size="12" fill="#444">OFF CSV / OFF JSONL / USDA zip</text>
+    <rect x="20" y="194" width="220" height="52" rx="6" fill="#eef4ff" stroke="#9db8e8"/>
+    <text x="32" y="215" font-weight="700">OpenFoodFacts API</text>
+    <text x="32" y="233" font-size="12" fill="#444">1 req/s, paced; 429 → degraded</text>
+    <rect x="20" y="256" width="220" height="52" rx="6" fill="#eef4ff" stroke="#9db8e8"/>
+    <text x="32" y="277" font-weight="700">Generic web</text>
+    <text x="32" y="295" font-size="12" fill="#444">JSON-LD / Open Graph, robots-checked</text>
+    <rect x="20" y="318" width="220" height="52" rx="6" fill="#f4f4f4" stroke="#bbb"/>
+    <text x="32" y="339" font-weight="700">Go-UPC bulk (stub)</text>
+    <text x="32" y="357" font-size="12" fill="#444">hand-downloaded CSV, via ingest only</text>
+  </g>
+
+  <!-- Pipeline -->
+  <rect x="330" y="150" width="240" height="110" rx="6" fill="#fff7e6" stroke="#e0b34c"/>
+  <text x="450" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="#111">pipeline.py</text>
+  <text x="450" y="198" text-anchor="middle" font-size="12" fill="#444">first hit wins</text>
+  <text x="450" y="216" text-anchor="middle" font-size="12" fill="#444">dump index cached per</text>
+  <text x="450" y="234" text-anchor="middle" font-size="12" fill="#444">(path, size, mtime)</text>
+
+  <!-- Schema -->
+  <rect x="330" y="290" width="240" height="110" rx="6" fill="#eafaf1" stroke="#7cc79a"/>
+  <text x="450" y="316" text-anchor="middle" font-size="14" font-weight="700" fill="#111">schema.py — Product</text>
+  <text x="450" y="338" text-anchor="middle" font-size="12" fill="#444">nulls filtered, invariants</text>
+  <text x="450" y="356" text-anchor="middle" font-size="12" fill="#444">enforced (raises, never writes)</text>
+  <text x="450" y="374" text-anchor="middle" font-size="12" fill="#444">gs1.py: gtin14 · Digital Link</text>
+
+  <!-- Store -->
+  <rect x="660" y="150" width="240" height="110" rx="6" fill="#f3eefc" stroke="#b39ddb"/>
+  <text x="780" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="#111">store.py</text>
+  <text x="780" y="198" text-anchor="middle" font-size="12" fill="#444">products.db (SQLite)</text>
+  <text x="780" y="216" text-anchor="middle" font-size="12" fill="#444">products.jsonl (append-only)</text>
+  <text x="780" y="234" text-anchor="middle" font-size="12" fill="#444">data/images/ (downloaded)</text>
+
+  <!-- CLI -->
+  <rect x="660" y="290" width="240" height="110" rx="6" fill="#fdeef0" stroke="#e08a9a"/>
+  <text x="780" y="316" text-anchor="middle" font-size="14" font-weight="700" fill="#111">cli.py</text>
+  <text x="780" y="338" text-anchor="middle" font-size="12" fill="#444">lookup · backfill · measure</text>
+  <text x="780" y="356" text-anchor="middle" font-size="12" fill="#444">ingest · manifest · gs1</text>
+  <text x="780" y="374" text-anchor="middle" font-size="12" fill="#444">flat JSON or --jsonld out</text>
+
+  <!-- Arrows -->
+  <g stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M240,96 C290,96 290,180 328,190"/>
+    <path d="M240,158 C290,158 290,200 328,205"/>
+    <path d="M240,220 L328,220"/>
+    <path d="M240,282 C290,282 290,240 328,230"/>
+    <path d="M570,205 L658,205"/>
+    <path d="M450,260 L450,288"/>
+    <path d="M570,345 L658,345"/>
+  </g>
+  <text x="300" y="120" font-size="11" fill="#666">lookup</text>
+
+  <!-- Manifest side channel -->
+  <rect x="20" y="410" width="880" height="110" rx="6" fill="#f7f7f7" stroke="#bbb"/>
+  <text x="40" y="436" font-size="14" font-weight="700" fill="#111">manifest.py — provenance (the part that saves disk)</text>
+  <text x="40" y="460" font-size="12.5" fill="#444">Every ingest records URL, size, SHA-256, rows seen / kept — in append-only data/manifest.jsonl</text>
+  <text x="40" y="480" font-size="12.5" fill="#444">and mirrored in the ingested_sources table, so re-ingesting the same file is a no-op by checksum.</text>
+  <text x="40" y="500" font-size="12.5" fill="#444">Delete the multi-GB dump after ingest (--delete-source-after); the products stay in SQLite, the history stays.</text>
+  <g stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M450,400 L450,408"/>
+  </g>
+  <text x="460" y="406" font-size="11" fill="#666">ingest</text>
+
+  <text x="460" y="548" text-anchor="middle" font-size="11" fill="#888">No server, no cloud, no key. Stdlib only at runtime. First hit wins; a throttled run is labelled degraded, never trusted as a measurement.</text>
+</svg>

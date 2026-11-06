@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import html
 import json
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -29,22 +28,22 @@ import urllib.robotparser
 from html.parser import HTMLParser
 from typing import Any
 
-from product_lookup.schema import Product, _clean_text, _clean_url
+from product_lookup import USER_AGENT as _BASE_USER_AGENT
+from product_lookup.pacing import Pacer
+from product_lookup.schema import Product, clean_text, clean_url
 
-USER_AGENT = "product-lookup-poc/0.1.0 (private proof of concept; +personal use only)"
+# Generic web is the only client that identifies itself further:
+# the shared UA plus a note that this is personal use, not a crawl.
+USER_AGENT = f"{_BASE_USER_AGENT} (personal use only)"
 MIN_INTERVAL_SECONDS = 1.0
 MAX_BYTES = 2_000_000
 
-_last_call: float = 0.0
+# One shared pacer for this client (see pacing.py): 1 req/s.
+_pacer = Pacer(MIN_INTERVAL_SECONDS)
 
 
 def _pace() -> None:
-    global _last_call
-    now = time.monotonic()
-    wait = MIN_INTERVAL_SECONDS - (now - _last_call)
-    if wait > 0:
-        time.sleep(wait)
-    _last_call = time.monotonic()
+    _pacer.wait()
 
 
 def robots_allowed(url: str, timeout: float = 10.0) -> bool:
@@ -135,10 +134,10 @@ def extract_product(page_html: str) -> dict[str, Any] | None:
     parser = _ProductPageParser()
     parser.feed(page_html)
     found = _product_from_json_ld(parser.json_ld)
-    if found and _clean_text(found.get("name")):
+    if found and clean_text(found.get("name")):
         return found
     # Open Graph fallback: title + image only, lower confidence.
-    title = _clean_text(parser.og.get("og:title"))
+    title = clean_text(parser.og.get("og:title"))
     if title:
         return {
             "name": title,
@@ -148,6 +147,19 @@ def extract_product(page_html: str) -> dict[str, Any] | None:
             "_og_only": True,
         }
     return None
+
+
+class Throttled(Exception):
+    """Raised when a fetch is rate-limited; the run is degraded, not empty.
+
+    Public on purpose: the pipeline catches it across modules, and
+    catching another module's private exception is a smell.
+    """
+
+    def __init__(self, url: str, status: int) -> None:
+        super().__init__(f"throttled ({status}) fetching {url}")
+        self.url = url
+        self.status = status
 
 
 def lookup_url(code: str, url: str, timeout: float = 15.0) -> Product | None:
@@ -166,21 +178,26 @@ def lookup_url(code: str, url: str, timeout: float = 15.0) -> Product | None:
         # 429 / 5xx is throttling, not a miss: raise so the pipeline
         # can mark the run degraded instead of counting a false miss.
         if exc.code in (429, 500, 502, 503, 504):
-            raise _Throttled(url, exc.code) from exc
+            raise Throttled(url, exc.code) from exc
         return None
-    except Exception:
+    except (urllib.error.URLError, OSError, ValueError):
+        # Network / read failure is a miss for this URL, not a crash
+        # of the whole backfill. (Deliberately narrow: a programming
+        # error inside this function should still surface.)
         return None
     found = extract_product(page)
-    if found is None or not _clean_text(found.get("name")):
+    if found is None or not clean_text(found.get("name")):
         return None
     og_only = bool(found.pop("_og_only", False))
+    # JSON-LD is embedded in HTML, so entities can survive in any of
+    # the text fields — unescape all three, not just the name.
     return Product.from_raw(
         str(code).strip(),
         {
-            "name": html.unescape(_clean_text(found.get("name"))),
-            "brand": _clean_text(found.get("brand")),
-            "description": _clean_text(found.get("description")),
-            "image_url": _clean_url(found.get("image_url")),
+            "name": html.unescape(clean_text(found.get("name"))),
+            "brand": html.unescape(clean_text(found.get("brand"))),
+            "description": html.unescape(clean_text(found.get("description"))),
+            "image_url": clean_url(found.get("image_url")),
             "source_url": url,
             "additionalProperty": found.get("additionalProperty"),
             "sku": found.get("sku"),
@@ -190,12 +207,3 @@ def lookup_url(code: str, url: str, timeout: float = 15.0) -> Product | None:
         },
         source="generic_web",
     )
-
-
-class _Throttled(Exception):
-    """Raised when a fetch is rate-limited; the run is degraded, not empty."""
-
-    def __init__(self, url: str, status: int) -> None:
-        super().__init__(f"throttled ({status}) fetching {url}")
-        self.url = url
-        self.status = status

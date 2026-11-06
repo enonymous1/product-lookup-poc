@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -165,8 +165,6 @@ def ingest_dump(
     manifest the file is *not* re-loaded — it is the same file you
     already ingested, even under a different filename.
     """
-    from dataclasses import replace
-
     from product_lookup.store import open_db, upsert
 
     manifest_path = data_dir / "manifest.jsonl"
@@ -176,59 +174,64 @@ def ingest_dump(
     if existing is not None:
         return existing, False
 
+    # One connection for the whole ingest, closed in a finally: the
+    # old code opened one for the rows and a second for the
+    # provenance row, and an exception mid-load leaked the first
+    # while leaving a half-ingested DB with no manifest record.
     conn = open_db(data_dir / "products.db")
-    rows_seen = 0
-    rows_kept = 0
-    for product in local_dump.iter_dump_products(dump_path):
-        rows_seen += 1
-        if not product.name:
-            continue
-        # Provenance: a JSONL product already carries its real OFF
-        # product URL. A CSV/USDA row only has the local path, so a
-        # user-supplied download --url replaces that (the path is
-        # not a URL, and the manifest holds the full provenance).
-        if url and not (product.source_url or "").startswith("http"):
-            product = replace(product, source_url=url)
-        if upsert(conn, product):
-            rows_kept += 1
-    conn.close()
+    try:
+        rows_seen = 0
+        rows_kept = 0
+        for product in local_dump.iter_dump_products(dump_path):
+            rows_seen += 1
+            if not product.name:
+                continue
+            # Provenance: a JSONL product already carries its real OFF
+            # product URL. A CSV/USDA row only has the local path, so a
+            # user-supplied download --url replaces that (the path is
+            # not a URL, and the manifest holds the full provenance).
+            if url and not (product.source_url or "").startswith("http"):
+                product = replace(product, source_url=url)
+            if upsert(conn, product):
+                rows_kept += 1
 
-    entry = IngestedSource(
-        kind=kind,
-        filename=dump_path.name,
-        path=str(dump_path),
-        url=url,
-        size_bytes=dump_path.stat().st_size,
-        sha256=checksum,
-        rows_seen=rows_seen,
-        rows_kept=rows_kept,
-        status="present",
-    )
+        entry = IngestedSource(
+            kind=kind,
+            filename=dump_path.name,
+            path=str(dump_path),
+            url=url,
+            size_bytes=dump_path.stat().st_size,
+            sha256=checksum,
+            rows_seen=rows_seen,
+            rows_kept=rows_kept,
+            status="present",
+        )
+        # Mirror into SQLite so provenance travels with products.db.
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO ingested_sources
+                (sha256, kind, filename, path, url, size_bytes,
+                 rows_seen, rows_kept, ingested_at, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                entry.sha256,
+                entry.kind,
+                entry.filename,
+                entry.path,
+                entry.url,
+                entry.size_bytes,
+                entry.rows_seen,
+                entry.rows_kept,
+                entry.ingested_at,
+                entry.status,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
     append_manifest(manifest_path, entry)
-    # Mirror into SQLite so provenance travels with products.db.
-    conn = open_db(data_dir / "products.db")
-    conn.execute(
-        """
-        INSERT OR REPLACE INTO ingested_sources
-            (sha256, kind, filename, path, url, size_bytes,
-             rows_seen, rows_kept, ingested_at, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            entry.sha256,
-            entry.kind,
-            entry.filename,
-            entry.path,
-            entry.url,
-            entry.size_bytes,
-            entry.rows_seen,
-            entry.rows_kept,
-            entry.ingested_at,
-            entry.status,
-        ),
-    )
-    conn.commit()
-    conn.close()
 
     if delete_source_after:
         dump_path.unlink()

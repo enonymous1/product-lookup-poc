@@ -11,9 +11,13 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import urllib.error
 import urllib.request
+from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 
+from product_lookup import USER_AGENT
 from product_lookup.schema import Product
 
 SCHEMA_SQL = """
@@ -104,21 +108,18 @@ def open_db(db_path: Path) -> sqlite3.Connection:
 
 
 def upsert(conn: sqlite3.Connection, product: Product) -> bool:
-    """Insert, or replace only when the new record names a source.
+    """Insert a product, or replace the stored row on re-ingest.
 
     First source wins across a single pipeline run is enforced by
     the pipeline (it stops at the first hit); this upsert is the
     second guard for re-runs: a nameless record never overwrites
-    a named one.
+    a named one, so a failed re-fetch cannot blank a good row.
     """
     if not product.name:
         return False
     # updated_at stamps only a *re-write* of an existing row; a fresh
     # insert keeps the product's own timestamp, so a round-trip
     # lookup returns exactly the record that was stored.
-    from dataclasses import replace
-    from datetime import datetime, timezone
-
     exists = (
         conn.execute(
             "SELECT 1 FROM products WHERE barcode_normalized = ?",
@@ -261,7 +262,7 @@ def download_image(product: Product, images_dir: Path, timeout: float = 15.0) ->
         return Product(**{**product.to_dict(), "image_local_path": str(target)})
     request = urllib.request.Request(
         product.image_url,
-        headers={"User-Agent": "product-lookup-poc/0.1.0 (private proof of concept)"},
+        headers={"User-Agent": USER_AGENT},
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -269,7 +270,10 @@ def download_image(product: Product, images_dir: Path, timeout: float = 15.0) ->
             if not content_type.startswith("image/"):
                 return product
             data = response.read(5_000_000)
-    except Exception:
+    except (urllib.error.URLError, OSError, ValueError):
+        # A failed image download is not a failed lookup: keep the
+        # product, just without a local image. (Narrow on purpose —
+        # a programming error here should still surface.)
         return product
     target.write_bytes(data)
     return Product(**{**product.to_dict(), "image_local_path": str(target)})

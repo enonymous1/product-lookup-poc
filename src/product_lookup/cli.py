@@ -1,4 +1,4 @@
-"""CLI: ``product-lookup lookup`` / ``backfill`` / ``measure``.
+"""CLI: ``lookup`` / ``backfill`` / ``measure`` / ``ingest`` / ``manifest`` / ``gs1``.
 
 All paths are ``pathlib.Path``; CSVs are opened with ``newline=""``
 and written with ``lineterminator="\\n"`` so Windows text mode does
@@ -52,8 +52,14 @@ def cmd_lookup(args: argparse.Namespace) -> int:
     if args.download_image:
         product = download_image(product, _data_dir(args) / "images")
     if args.save:
+        # Closed in a finally: an open SQLite connection holds a
+        # lock on products.db (on Windows, that blocks the next
+        # command from even opening it).
         conn = open_db(_data_dir(args) / "products.db")
-        upsert(conn, product)
+        try:
+            upsert(conn, product)
+        finally:
+            conn.close()
         append_jsonl(_data_dir(args) / "products.jsonl", product)
     if args.jsonld:
         print(json.dumps(product.to_jsonld(), indent=2, ensure_ascii=False))
@@ -66,25 +72,28 @@ def cmd_backfill(args: argparse.Namespace) -> int:
     codes = read_codes(Path(args.input), column=args.column)
     data_dir = _data_dir(args)
     conn = open_db(data_dir / "products.db")
-    jsonl_path = data_dir / "products.jsonl"
-    found = 0
-    degraded_count = 0
-    for code in codes:
-        product, degraded = lookup(
-            code,
-            dump_files=_dump_files(args),
-            use_openfoodfacts=not args.no_api,
-            db_path=_db_path(args),
-        )
-        if degraded:
-            degraded_count += 1
-        if product is None:
-            continue
-        found += 1
-        if args.download_images:
-            product = download_image(product, data_dir / "images")
-        upsert(conn, product)
-        append_jsonl(jsonl_path, product)
+    try:
+        jsonl_path = data_dir / "products.jsonl"
+        found = 0
+        degraded_count = 0
+        for code in codes:
+            product, degraded = lookup(
+                code,
+                dump_files=_dump_files(args),
+                use_openfoodfacts=not args.no_api,
+                db_path=_db_path(args),
+            )
+            if degraded:
+                degraded_count += 1
+            if product is None:
+                continue
+            found += 1
+            if args.download_images:
+                product = download_image(product, data_dir / "images")
+            upsert(conn, product)
+            append_jsonl(jsonl_path, product)
+    finally:
+        conn.close()
     print(
         f"backfill: {found}/{len(codes)} found, "
         f"{degraded_count} degraded, wrote {jsonl_path} + products.db"

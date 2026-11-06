@@ -58,7 +58,16 @@ export function yymmddToIso(value: string): string {
   const day = Number(value.slice(4, 6));
   if (month < 1 || month > 12) return value;
   if (day === 0) return `${year}-${String(month).padStart(2, "0")} (end of month)`;
-  if (day < 1 || day > 31) return value;
+  // JS Date rolls Feb 30 over to Mar 2 instead of rejecting it, so
+  // verify the round-trip: a day that cannot exist stays raw.
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return value;
+  }
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
