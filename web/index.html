@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="product-lookup-poc: barcode in, schematized product out — privately, locally. The GS1 story, schema v2, and a live GS1 Digital Link parser."
+    />
+    <title>product-lookup-poc — barcode in, product out</title>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <p class="eyebrow">product-lookup-poc · a private proof of concept</p>
+        <h1>Barcode in, schematized product out.</h1>
+        <p class="lede">
+          A barcode is a key, not a product. This project looks that key up in
+          open data first, records exactly where every answer came from, and
+          never depends on a gated registry to do it. No server, no account,
+          no public lookup database — the lookup runs on your own machine.
+        </p>
+      </div>
+    </header>
+
+    <main>
+      <section id="why">
+        <h2>Why this exists</h2>
+        <p>
+          The modern barcode started as a checkout shortcut and became a
+          licensed, recurring-revenue identity system. The data attached to a
+          barcode — name, brand, image — is scattered across open dumps, a
+          free food database, paid APIs, and registries whose terms forbid
+          building a competing copy. This POC is the small, honest version of
+          the problem: take one barcode, return one record in one schema, and
+          prove where it came from.
+        </p>
+        <div class="cards">
+          <div class="card">
+            <h3>Open data first</h3>
+            <p>
+              Local dumps (Open Products Facts, USDA) and the free Open Food
+              Facts API answer most codes. Paid and gated sources are last,
+              never the foundation.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Provenance, not just answers</h3>
+            <p>
+              Every ingestion is recorded — URL, size, SHA-256, rows kept —
+              in an append-only manifest. Delete the multi-gigabyte dump
+              afterwards; the products stay in SQLite and the history stays
+              in the manifest.
+            </p>
+          </div>
+          <div class="card">
+            <h3>No public database</h3>
+            <p>
+              Universal open product databases have failed three times on
+              server costs and data pollution. This one is deliberately
+              private and local: it looks things up, it does not publish a
+              registry.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="timeline">
+        <h2>How product identity got here</h2>
+        <p>
+          A short history, drawn from the research dossier that accompanies
+          this project. Figures in that dossier (settlement amounts, fee
+          tiers, API prices) are stated there with its own citations and are
+          not repeated here as standalone facts — verify them against the
+          cited sources before quoting them.
+        </p>
+        <div class="timeline" id="timeline"></div>
+      </section>
+
+      <section id="demo">
+        <h2>Try it: GTIN-14 and GS1 Digital Link</h2>
+        <p>
+          Paste a barcode or a Digital Link URI. A barcode becomes its
+          canonical GTIN-14 (zero-padded, check digit validated) and a
+          Digital Link built from it. A Digital Link is parsed back into its
+          Application Identifiers — GTIN, batch/lot, serial, expiry. All of
+          this runs in your browser; nothing is sent anywhere.
+        </p>
+        <div class="demo-box">
+          <div class="demo-input-row">
+            <input
+              id="demo-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="3017620422003 or https://id.brand.com/01/03017620422003/10/LOT42?17=271231"
+            />
+            <button id="demo-run" type="button">Parse</button>
+          </div>
+          <div id="demo-samples"></div>
+          <div class="demo-output" id="demo-output"></div>
+          <p class="demo-error" id="demo-error" role="alert"></p>
+        </div>
+        <p class="small muted">
+          Same logic as the CLI — try
+          <code>product-lookup gs1 3017620422003 --domain id.brand.com</code>
+          on your own machine. The TypeScript here and the Python in
+          <code>src/product_lookup/gs1.py</code> are kept in sync and tested
+          against each other.
+        </p>
+      </section>
+
+      <section id="schema">
+        <h2>Schema v2</h2>
+        <p>
+          Two layers, kept apart on purpose. The <strong>identity</strong>
+          layer says which product this is and how it resolves on the web.
+          The <strong>metadata</strong> layer says what it is — and that
+          still comes from open sources, not from GS1. The
+          <strong>provenance</strong> layer says where the record came from
+          and whether the run that produced it can be trusted.
+        </p>
+        <p>
+          The key rule: <code>gtin14</code> is the canonical key.
+          <code>digital_link_uri</code> is derived from it plus a resolver
+          domain, and is never the key itself. If a brand moves resolvers,
+          the link changes; the product does not.
+        </p>
+        <table class="schema">
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Layer</th>
+              <th>Type</th>
+              <th>What it means</th>
+            </tr>
+          </thead>
+          <tbody id="schema-body"></tbody>
+        </table>
+        <h3>One record, as the CLI returns it</h3>
+        <pre id="sample-product"></pre>
+      </section>
+
+      <section id="pipeline">
+        <h2>How a lookup works</h2>
+        <ol class="pipeline">
+          <li>
+            <strong>Ingested SQLite first</strong> — dumps you already
+            ingested and then deleted still answer, from
+            <code>products.db</code>.
+          </li>
+          <li>
+            <strong>Local dumps</strong> — Open Products Facts / Open Food
+            Facts CSVs and USDA zips, first file wins on a shared code.
+          </li>
+          <li>
+            <strong>Open Food Facts API</strong> — free, no key, food-only,
+            1 request per second, pacing inside the client.
+          </li>
+          <li>
+            <strong>Generic web</strong> — JSON-LD <code>Product</code> and
+            Open Graph tags only, robots-checked, only for URLs you supply.
+          </li>
+          <li>
+            <strong>Go-UPC bulk</strong> — a hand-downloaded bulk export, not
+            the live API. The API plan is not wired up.
+          </li>
+        </ol>
+        <p>
+          First hit wins, and a miss is a miss — a source never invents a
+          name, a price, or an image. Run
+          <code>product-lookup measure sample/barcodes.csv --limit 100</code>
+          before building on any source: a hit rate measured while throttled
+          is labelled degraded, not trusted.
+        </p>
+      </section>
+
+      <section id="not">
+        <h2>What this is not</h2>
+        <p>
+          Not a retailer scraper, not a pricing source — the open dumps carry
+          no retail prices — and not a public service. It does not scrape
+          Verified by GS1, whose terms prohibit extracting data to build a
+          competing registry. And it does not claim GS1's numbers are wrong:
+          the dossier's case is about who controls the registry and the
+          resolver, not about whether a check digit adds up.
+        </p>
+      </section>
+
+      <section id="sources">
+        <h2>Sources &amp; licences</h2>
+        <p>
+          Open Food Facts data is under the Open Database License (ODbL);
+          product photos under CC-BY-SA. Open Products Facts is CC-BY-SA.
+          USDA FoodData Central is public domain. The GS1 Digital Link
+          grammar is described in the GS1 Digital Link standard (URI Syntax
+          1.7.0 in the dossier's account). The history above follows the
+          project's research dossier; its works-cited list is the place to
+          check any figure before quoting it.
+        </p>
+        <p class="small muted">
+          product-lookup-poc v0.2.0 · Python CLI (stdlib only) + this static
+          site · MIT
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p class="small">
+          Built as a private proof of concept. The lookup runs locally; this
+          page is only the story, the schema, and a parser demo.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

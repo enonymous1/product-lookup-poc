@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import pytest
+
+from product_lookup import gs1
+from product_lookup.schema import Product
+
+# Nutella 3017620422003 (EAN-13) -> GTIN-14 03017620422003.
+# Check digit: payload 0301762042200 -> 3 (verified against GS1 Mod-10).
+NUTELLA = "3017620422003"
+NUTELLA_GTIN14 = "03017620422003"
+
+
+def test_check_digit_and_format() -> None:
+    assert gs1.gs1_check_digit("301762042200") == "3"
+    assert gs1.is_valid_gtin(NUTELLA) is True
+    assert gs1.is_valid_gtin("3017620422004") is False  # bad check digit
+    assert gs1.gtin_format(NUTELLA) == "EAN-13"
+    assert gs1.gtin_format("049000050103") == "UPC-A"
+    assert gs1.gtin_format("123") == ""
+
+
+def test_to_gtin14_pads_and_reconstructs() -> None:
+    assert gs1.to_gtin14(NUTELLA) == NUTELLA_GTIN14
+    assert gs1.to_gtin14("049000050103") == "00049000050103"
+    # 11-digit UPC with the check digit stripped upstream
+    # (04900005010 + reconstructed check digit 3).
+    assert gs1.to_gtin14("04900005010") == "00049000050103"
+    assert gs1.to_gtin14("not-a-code") == ""
+    assert gs1.to_gtin14("3017620422004") == ""  # bad check digit, no GTIN-14
+
+
+def test_build_and_parse_digital_link_roundtrip() -> None:
+    uri = gs1.build_digital_link("id.brand.com", NUTELLA, batch_lot="LOT42", expiry="271231")
+    assert uri == f"https://id.brand.com/01/{NUTELLA_GTIN14}/10/LOT42?17=271231"
+    link = gs1.parse_digital_link(uri)
+    assert link.domain == "id.brand.com"
+    assert link.gtin14 == NUTELLA_GTIN14
+    assert link.batch_lot == "LOT42"
+    assert link.expiry == "271231"
+    assert link.expiry_iso == "2027-12-31"
+    assert link.to_uri() == uri
+
+
+def test_parse_digital_link_rejects_bad_gtin() -> None:
+    with pytest.raises(ValueError):
+        gs1.parse_digital_link("https://id.brand.com/01/03017620422004")
+    with pytest.raises(ValueError):
+        gs1.parse_digital_link("https://id.brand.com/10/LOT42")
+    with pytest.raises(ValueError):
+        gs1.parse_digital_link("not-a-uri")
+
+
+def test_product_derives_gtin14() -> None:
+    product = Product(barcode=NUTELLA, barcode_normalized=NUTELLA, name="Nutella")
+    assert product.gtin14 == NUTELLA_GTIN14
+    assert product.gtin_format == "EAN-13"
+    assert product.digital_link_uri == ""  # no resolver domain, no link
+    with_resolver = Product(
+        barcode=NUTELLA,
+        barcode_normalized=NUTELLA,
+        name="Nutella",
+        resolver_domain="id.brand.com",
+    )
+    assert with_resolver.digital_link_uri == f"https://id.brand.com/01/{NUTELLA_GTIN14}"
+
+
+def test_product_rejects_mismatched_gtin_and_link() -> None:
+    with pytest.raises(ValueError):
+        Product(barcode=NUTELLA, barcode_normalized=NUTELLA, name="x", gtin14="00000000000001")
+    with pytest.raises(ValueError):
+        Product(
+            barcode=NUTELLA,
+            barcode_normalized=NUTELLA,
+            name="x",
+            digital_link_uri="https://id.brand.com/01/00049000050103",
+        )

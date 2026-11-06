@@ -4,6 +4,11 @@ Private proof of concept: **barcode in, schematized product record out**
 — name, brand, description, image. Stdlib only, no server, everything
 stays in `./data` on your own machine.
 
+There is also a static frontend in `web/` — the GS1 story, the schema
+v2 reference, and a live GS1 Digital Link parser demo. It is a story
+and a reference, not a lookup service: the lookup stays in this CLI,
+locally. See `web/README.md`.
+
 ## The schema
 
 Every source produces the same `Product`:
@@ -29,6 +34,32 @@ Sources never invent a field and never pass a null through — nulls and
 blanks are filtered at the schema boundary, and a record that violates
 its invariants (bad confidence, non-http URL, no digits in the barcode)
 raises instead of being written.
+
+## Schema v2: GS1 identity layer
+
+On top of the metadata fields above, every record now carries an
+identity layer (`src/product_lookup/gs1.py`):
+
+- `gtin14` — canonical key: any valid GTIN-8 / UPC-A / EAN-13 /
+  GTIN-14, left-padded to 14 digits, check digit validated with the
+  GS1 Mod-10 algorithm. An 11-digit UPC (check digit stripped
+  upstream) is reconstructed first.
+- `gtin_format` — `EAN-8` | `UPC-A` | `EAN-13` | `GTIN-14`.
+- `digital_link_uri` — **derived** from `gtin14` + `resolver_domain`,
+  never the primary key. A resolver can move; a GTIN cannot.
+- `resolver_domain`, `batch_lot` (AI 10), `serial_number` (AI 21),
+  `expiry_date` (AI 17, YYMMDD as printed).
+
+Try it: `product-lookup gs1 3017620422003 --domain id.brand.com`, or
+`product-lookup gs1 https://id.brand.com/01/03017620422003/10/LOT42?17=271231`
+to parse a Digital Link back into its Application Identifiers. The
+same logic lives in TypeScript in `web/src/gs1.ts`, tested against
+the Python side.
+
+The Digital Link is an addressing grammar, not a product schema:
+it says where a product resolves, not what it is. Name, brand, and
+image still come from OFF / OPF / USDA — never from a gated GS1
+registry.
 
 ## Source priority
 

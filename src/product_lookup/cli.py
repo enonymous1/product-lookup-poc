@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from product_lookup import __version__
+from product_lookup import __version__, gs1
 from product_lookup.manifest import (
     human_size,
     ingest_dump,
@@ -172,6 +172,45 @@ def cmd_manifest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gs1(args: argparse.Namespace) -> int:
+    value = args.value.strip()
+    if value.startswith(("http://", "https://")):
+        try:
+            link = gs1.parse_digital_link(value)
+        except ValueError as exc:
+            print(f"invalid Digital Link: {exc}")
+            return 2
+        print(
+            json.dumps(
+                {
+                    "domain": link.domain,
+                    "gtin14": link.gtin14,
+                    "batch_lot": link.batch_lot,
+                    "serial": link.serial,
+                    "expiry": link.expiry,
+                    "expiry_iso": link.expiry_iso,
+                    "link_type": link.link_type,
+                    "extra_ais": link.extra_ais,
+                },
+                indent=2,
+            )
+        )
+        return 0
+    canonical = gs1.to_gtin14(value)
+    if not canonical:
+        print(f"not a valid GTIN: {value}")
+        return 2
+    result: dict[str, object] = {
+        "barcode": value,
+        "gtin14": canonical,
+        "gtin_format": gs1.gtin_format(value) or "UPC-A (check digit reconstructed)",
+    }
+    if args.domain:
+        result["digital_link_uri"] = gs1.build_digital_link(args.domain, canonical)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="product-lookup",
@@ -235,6 +274,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="re-check which source files still exist on disk",
     )
     p_manifest.set_defaults(func=cmd_manifest)
+
+    p_gs1 = sub.add_parser(
+        "gs1", help="GTIN-14 + Digital Link for a barcode, or parse a Digital Link URI"
+    )
+    p_gs1.add_argument("value", help="barcode, or a https://…/01/<gtin> Digital Link URI")
+    p_gs1.add_argument("--domain", default="", help="resolver domain to build a Digital Link with")
+    p_gs1.set_defaults(func=cmd_gs1)
     return parser
 
 

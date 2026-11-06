@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS products (
     image_local_path TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL,
     source_url TEXT NOT NULL DEFAULT '',
+    gtin14 TEXT NOT NULL DEFAULT '',
+    gtin_format TEXT NOT NULL DEFAULT '',
+    digital_link_uri TEXT NOT NULL DEFAULT '',
+    resolver_domain TEXT NOT NULL DEFAULT '',
+    batch_lot TEXT NOT NULL DEFAULT '',
+    serial_number TEXT NOT NULL DEFAULT '',
+    expiry_date TEXT NOT NULL DEFAULT '',
     fetched_at TEXT NOT NULL,
     confidence REAL NOT NULL,
     degraded INTEGER NOT NULL DEFAULT 0
@@ -57,10 +64,28 @@ CREATE TABLE IF NOT EXISTS ingested_sources (
 """
 
 
+#: Schema-v2 columns added after v0.1.0; existing databases gain them
+#: via ALTER TABLE so an old products.db keeps working.
+_V2_COLUMNS = (
+    ("gtin14", "TEXT NOT NULL DEFAULT ''"),
+    ("gtin_format", "TEXT NOT NULL DEFAULT ''"),
+    ("digital_link_uri", "TEXT NOT NULL DEFAULT ''"),
+    ("resolver_domain", "TEXT NOT NULL DEFAULT ''"),
+    ("batch_lot", "TEXT NOT NULL DEFAULT ''"),
+    ("serial_number", "TEXT NOT NULL DEFAULT ''"),
+    ("expiry_date", "TEXT NOT NULL DEFAULT ''"),
+)
+
+
 def open_db(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.executescript(SCHEMA_SQL)
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(products)")}
+    for name, ddl in _V2_COLUMNS:
+        if name not in existing:
+            conn.execute(f"ALTER TABLE products ADD COLUMN {name} {ddl}")
+    conn.commit()
     return conn
 
 
@@ -79,14 +104,22 @@ def upsert(conn: sqlite3.Connection, product: Product) -> bool:
         INSERT INTO products
             (barcode_normalized, barcode, name, brand, description,
              image_url, image_local_path, source, source_url,
+             gtin14, gtin_format, digital_link_uri, resolver_domain,
+             batch_lot, serial_number, expiry_date,
              fetched_at, confidence, degraded)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(barcode_normalized) DO UPDATE SET
             barcode=excluded.barcode, name=excluded.name,
             brand=excluded.brand, description=excluded.description,
             image_url=excluded.image_url,
             image_local_path=excluded.image_local_path,
             source=excluded.source, source_url=excluded.source_url,
+            gtin14=excluded.gtin14, gtin_format=excluded.gtin_format,
+            digital_link_uri=excluded.digital_link_uri,
+            resolver_domain=excluded.resolver_domain,
+            batch_lot=excluded.batch_lot,
+            serial_number=excluded.serial_number,
+            expiry_date=excluded.expiry_date,
             fetched_at=excluded.fetched_at,
             confidence=excluded.confidence, degraded=excluded.degraded
         """,
@@ -100,6 +133,13 @@ def upsert(conn: sqlite3.Connection, product: Product) -> bool:
             product.image_local_path,
             product.source,
             product.source_url,
+            product.gtin14,
+            product.gtin_format,
+            product.digital_link_uri,
+            product.resolver_domain,
+            product.batch_lot,
+            product.serial_number,
+            product.expiry_date,
             product.fetched_at,
             product.confidence,
             1 if product.degraded else 0,
@@ -115,6 +155,8 @@ def lookup_db(conn: sqlite3.Connection, barcode_normalized: str) -> Product | No
         """
         SELECT barcode, barcode_normalized, name, brand, description,
                image_url, image_local_path, source, source_url,
+               gtin14, gtin_format, digital_link_uri, resolver_domain,
+               batch_lot, serial_number, expiry_date,
                fetched_at, confidence, degraded
         FROM products WHERE barcode_normalized = ?
         """,
@@ -132,9 +174,16 @@ def lookup_db(conn: sqlite3.Connection, barcode_normalized: str) -> Product | No
         image_local_path=row[6],
         source=row[7],
         source_url=row[8],
-        fetched_at=row[9],
-        confidence=row[10],
-        degraded=bool(row[11]),
+        gtin14=row[9],
+        gtin_format=row[10],
+        digital_link_uri=row[11],
+        resolver_domain=row[12],
+        batch_lot=row[13],
+        serial_number=row[14],
+        expiry_date=row[15],
+        fetched_at=row[16],
+        confidence=row[17],
+        degraded=bool(row[18]),
     )
 
 
