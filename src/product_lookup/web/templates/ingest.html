@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Ingest a dump — product-lookup-poc{% endblock %}
+{% block content %}
+<h1>Ingest a dump</h1>
+<p class="muted">Give a file path <em>on this machine</em> — dumps are gigabytes, so they are
+read from disk, not uploaded through the browser. The checksum, size and row
+counts are recorded in the manifest; re-ingesting the same file is a no-op.</p>
+<form action="/ingest" method="post" class="edit">
+  <label>Dump file path
+    <input name="dump_file" placeholder="e.g. D:\Downloads\en.openproductsfacts.org.products.csv.gz" required>
+  </label>
+  <label>Download URL (optional, for re-downloading later)
+    <input name="url" placeholder="https://static.openfoodfacts.org/data/…">
+  </label>
+  <label class="check"><input type="checkbox" name="delete_source_after"> Delete the source file after a successful ingest</label>
+  <button type="submit">Ingest</button>
+</form>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if entry %}
+<article class="product-card">
+  <h2>{% if was_new %}Ingested{% else %}Already ingested{% endif %}: {{ entry.filename }}</h2>
+  <dl class="detail">
+    <dt>Kind</dt><dd>{{ entry.kind }}</dd>
+    <dt>Size</dt><dd>{{ entry.size_bytes }} bytes</dd>
+    <dt>SHA-256</dt><dd><code>{{ entry.sha256 }}</code></dd>
+    <dt>Rows</dt><dd>{{ entry.rows_seen }} seen, {{ entry.rows_kept }} kept</dd>
+    <dt>Ingested</dt><dd>{{ entry.ingested_at }}</dd>
+  </dl>
+</article>
+{% endif %}
+<p><a href="/manifest">View ingest history</a></p>
+{% endblock %}

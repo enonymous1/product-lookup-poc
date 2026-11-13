@@ -16,6 +16,7 @@ import urllib.request
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from product_lookup import USER_AGENT
 from product_lookup.schema import Product
@@ -207,6 +208,11 @@ def lookup_db(conn: sqlite3.Connection, barcode_normalized: str) -> Product | No
     ).fetchone()
     if row is None:
         return None
+    return _product_from_row(row)
+
+
+def _product_from_row(row: tuple[Any, ...]) -> Product:
+    """Rebuild a Product from a SELECT row (column order is the query's)."""
     return Product(
         barcode=row[0],
         barcode_normalized=row[1],
@@ -234,6 +240,65 @@ def lookup_db(conn: sqlite3.Connection, barcode_normalized: str) -> Product | No
         confidence=row[23],
         degraded=bool(row[24]),
     )
+
+
+def list_products(
+    conn: sqlite3.Connection, *, limit: int = 25, offset: int = 0, query: str = ""
+) -> list[Product]:
+    """Products newest-first, optionally filtered by name/barcode text."""
+    if query:
+        like = f"%{query}%"
+        rows = conn.execute(
+            """
+            SELECT barcode, barcode_normalized, name, brand, description,
+                   image_url, image_local_path, source, source_url,
+                   gtin14, gtin_format, digital_link_uri, resolver_domain,
+                   batch_lot, serial_number, expiry_date,
+                   category, sku, mpn, properties_json, links_json,
+                   fetched_at, updated_at, confidence, degraded
+            FROM products
+            WHERE name LIKE ? OR barcode LIKE ? OR barcode_normalized LIKE ?
+            ORDER BY fetched_at DESC LIMIT ? OFFSET ?
+            """,
+            (like, like, like, limit, offset),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT barcode, barcode_normalized, name, brand, description,
+                   image_url, image_local_path, source, source_url,
+                   gtin14, gtin_format, digital_link_uri, resolver_domain,
+                   batch_lot, serial_number, expiry_date,
+                   category, sku, mpn, properties_json, links_json,
+                   fetched_at, updated_at, confidence, degraded
+            FROM products ORDER BY fetched_at DESC LIMIT ? OFFSET ?
+            """,
+            (limit, offset),
+        ).fetchall()
+    return [_product_from_row(row) for row in rows]
+
+
+def count_products(conn: sqlite3.Connection, *, query: str = "") -> int:
+    """Row count for the products list (same filter as list_products)."""
+    if query:
+        like = f"%{query}%"
+        row = conn.execute(
+            "SELECT COUNT(*) FROM products WHERE name LIKE ? OR barcode LIKE ?"
+            " OR barcode_normalized LIKE ?",
+            (like, like, like),
+        ).fetchone()
+    else:
+        row = conn.execute("SELECT COUNT(*) FROM products").fetchone()
+    return int(row[0]) if row else 0
+
+
+def delete_product(conn: sqlite3.Connection, barcode_normalized: str) -> bool:
+    """Delete one product by normalized barcode; True when a row was removed."""
+    cursor = conn.execute(
+        "DELETE FROM products WHERE barcode_normalized = ?", (barcode_normalized,)
+    )
+    conn.commit()
+    return cursor.rowcount > 0
 
 
 def append_jsonl(jsonl_path: Path, product: Product) -> None:

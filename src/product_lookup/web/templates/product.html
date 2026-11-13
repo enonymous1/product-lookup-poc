@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} — product-lookup-poc{% endblock %}
+{% block content %}
+<h1>{{ product.name }}</h1>
+{% if not in_db %}
+<p class="notice">Not in your database yet — this is a live lookup result.
+  <form action="/product/{{ product.barcode_normalized }}/save" method="post" class="inline">
+    <button type="submit">Save to database</button>
+  </form>
+</p>
+{% endif %}
+{% if degraded %}<p class="notice">This lookup was degraded (throttled) — treat it as provisional.</p>{% endif %}
+<dl class="detail">
+  <dt>Barcode</dt><dd><code>{{ product.barcode }}</code></dd>
+  <dt>Normalized</dt><dd><code>{{ product.barcode_normalized }}</code></dd>
+  <dt>GTIN-14</dt><dd><code>{{ product.gtin14 or "—" }}</code></dd>
+  <dt>Format</dt><dd>{{ product.gtin_format or "—" }}</dd>
+  <dt>Brand</dt><dd>{{ product.brand or "—" }}</dd>
+  <dt>Description</dt><dd>{{ product.description or "—" }}</dd>
+  <dt>Category</dt><dd>{{ product.category or "—" }}</dd>
+  <dt>SKU</dt><dd>{{ product.sku or "—" }}</dd>
+  <dt>MPN</dt><dd>{{ product.mpn or "—" }}</dd>
+  <dt>Source</dt><dd>{{ product.source }}</dd>
+  {% if product.source_url %}<dt>Source URL</dt><dd><a href="{{ product.source_url }}">{{ product.source_url }}</a></dd>{% endif %}
+  {% if product.image_url %}<dt>Image</dt><dd><a href="{{ product.image_url }}">image URL</a><br><img src="{{ product.image_url }}" alt="{{ product.name }}" class="product-image"></dd>{% endif %}
+  {% if product.digital_link_uri %}<dt>Digital Link</dt><dd><code>{{ product.digital_link_uri }}</code></dd>{% endif %}
+  <dt>Fetched</dt><dd>{{ product.fetched_at }}</dd>
+  {% if product.updated_at %}<dt>Updated</dt><dd>{{ product.updated_at }}</dd>{% endif %}
+  <dt>Confidence</dt><dd>{{ product.confidence }}</dd>
+</dl>
+{% if product.properties %}
+<h2>Properties</h2>
+<ul>
+  {% for prop in product.properties %}
+  <li><strong>{{ prop.name }}</strong>: {{ prop.value }}{% if prop.unit %} {{ prop.unit }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if in_db %}
+<h2>Edit</h2>
+<p class="muted">Hand-edits fill blanks the sources left. The barcode, GTIN and source are never edited here.</p>
+<form action="/product/{{ product.barcode_normalized }}/edit" method="post" class="edit">
+  <label>Name <input name="name" value="{{ product.name }}"></label>
+  <label>Brand <input name="brand" value="{{ product.brand }}"></label>
+  <label>Category <input name="category" value="{{ product.category }}"></label>
+  <label>Description <textarea name="description" rows="3">{{ product.description }}</textarea></label>
+  <button type="submit">Save changes</button>
+</form>
+<form action="/product/{{ product.barcode_normalized }}/delete" method="post" class="delete"
+      onsubmit="return confirm('Delete {{ product.name }} from the database?');">
+  <button type="submit" class="danger">Delete from database</button>
+</form>
+{% endif %}
+<details>
+  <summary>Raw JSON</summary>
+  <pre>{{ product.to_dict() | tojson(indent=2) }}</pre>
+</details>
+<p><a href="/products">← All products</a></p>
+{% endblock %}

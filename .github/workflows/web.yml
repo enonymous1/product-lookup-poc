@@ -30,6 +30,16 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Freeze the interactive app (seed data only) into web/dist/app,
+      # so the Pages site ships the story site plus the frozen demo.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[web]"
+        working-directory: ${{ github.workspace }}
+      - run: product-lookup freeze --out web/dist/app
+        working-directory: ${{ github.workspace }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

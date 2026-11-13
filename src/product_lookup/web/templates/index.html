@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Look up a barcode — product-lookup-poc{% endblock %}
+{% block content %}
+<h1>Look up a barcode</h1>
+{% if config.FROZEN %}
+<p class="muted">Search the frozen sample snapshot ({{ seed_count }} products). The live app
+searches your database, your dumps, then the Open Food Facts API.</p>
+<label for="frozen-search">Barcode, name, or brand</label>
+<input id="frozen-search" type="search" placeholder="e.g. Nutella, 3017620422003" autocomplete="off">
+<div id="frozen-results"></div>
+<script src="search.js"></script>
+{% else %}
+<form action="/" method="get" class="search">
+  <label for="q">Barcode</label>
+  <input id="q" name="q" value="{{ query }}" placeholder="e.g. 3017620422003" autofocus>
+  <button type="submit">Look up</button>
+</form>
+{% if missed %}
+<p class="miss">No record for <code>{{ query }}</code> — not in the database, your dumps, or the Open Food Facts API.</p>
+{% endif %}
+{% if product %}
+<article class="product-card">
+  <h2>{{ product.name }}</h2>
+  <dl>
+    <dt>Barcode</dt><dd><code>{{ product.barcode }}</code></dd>
+    <dt>GTIN-14</dt><dd><code>{{ gtin14(product.barcode) or "—" }}</code></dd>
+    <dt>Brand</dt><dd>{{ product.brand or "—" }}</dd>
+    <dt>Source</dt><dd>{{ product.source }}{% if degraded %} (degraded){% endif %}</dd>
+    {% if product.category %}<dt>Category</dt><dd>{{ product.category }}</dd>{% endif %}
+    {% if product.description %}<dt>Description</dt><dd>{{ product.description }}</dd>{% endif %}
+  </dl>
+  <p><a href="/product/{{ product.barcode_normalized }}">Open product page</a></p>
+</article>
+{% endif %}
+{% endif %}
+<h2>Recently added <span class="muted">({{ total }} in the database)</span></h2>
+{% if recent %}
+<ul class="product-list">
+  {% for p in recent %}
+  <li><a href="/product/{{ p.barcode_normalized }}">{{ p.name }}</a>
+    <span class="muted">{{ p.brand }} · <code>{{ p.barcode }}</code> · {{ p.source }}</span></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">Nothing in the database yet — look a barcode up above, or <a href="/ingest">ingest a dump</a>.</p>
+{% endif %}
+<p><a href="/products">Browse all products</a> · <a href="/manifest">Ingest history</a></p>
+{% endblock %}

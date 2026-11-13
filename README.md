@@ -179,6 +179,31 @@ product-lookup gs1 3017620422003 --domain id.brand.com
 product-lookup gs1 https://id.brand.com/01/03017620422003/10/LOT42?17=271231
 ```
 
+### Web UI — live app and frozen site (v0.5.0)
+
+The same tool as a Flask app on your own machine, plus a static
+snapshot for GitHub Pages. The live app is the full tool (search,
+ingest, edit, delete); the frozen site is read-only sample data.
+
+```powershell
+# Live UI (localhost only — it reads and writes your products.db)
+pip install -e ".[web]"
+product-lookup serve            # http://127.0.0.1:5000/
+product-lookup serve --port 5099 --data-dir data
+
+# Frozen site (seed data only — never your live database)
+product-lookup freeze --out site
+```
+
+The freeze builds a scratch database from
+`sample/seed_products.json` — three real products verified against
+the Open Food Facts API (Nutella, Coca-Cola, Twix) plus one
+clearly-labelled mock — and renders the app's pages to static HTML
+with a "sample data" banner and inert forms. Edit the seed JSON to
+change what the public demo shows. The Pages workflow runs the
+freeze into `web/dist/app`, so the deployed site is the story site
+plus the frozen app at `/app/`.
+
 ### Ingesting large files — and deleting them after
 
 Dumps are GBs; you do not want to keep them around after ingestion.
@@ -216,7 +241,10 @@ src/product_lookup/
   store.py             # SQLite + JSONL + image download
   manifest.py          # ingest provenance: URL, size, SHA-256, row counts
   measure.py           # hit-rate report on a sample
-  cli.py               # lookup / backfill / measure / ingest / manifest / gs1
+  cli.py               # lookup / backfill / measure / ingest / manifest / gs1 / serve / freeze
+  web/                 # Flask live UI (app.py) + static freeze (freeze.py, seed.py)
+    templates/         # Jinja templates (system-aware light/dark)
+    static/            # style.css + frozen search.js
   sources/
     local_dump.py      # OFF/OPF CSV + USDA zip + JSONL detection (offline)
     off_jsonl.py       # OFF JSONL dump reader (streaming)
@@ -224,6 +252,9 @@ src/product_lookup/
     generic_web.py     # JSON-LD / Open Graph only
     goupc.py           # bulk-export reader (stub, no live API)
 tests/                 # pytest; fixtures are tiny hand-made dumps
+sample/
+  barcodes.csv         # 5 sample barcodes for lookup / measure
+  seed_products.json   # 4 seed products the freeze renders (3 real + 1 mock)
 web/                   # Vite + TypeScript static frontend
 docs/
   assets/              # architecture.svg, web-frontend.png (real captures)
@@ -274,13 +305,15 @@ not need to travel.
 
 `web/` deploys itself on every push to `main` via
 `.github/workflows/web.yml`: `npm ci` → `npm test` → `npm run build`
-→ upload `web/dist` as a Pages artifact → deploy. One-time setup
-after the repo exists on GitHub:
+→ `product-lookup freeze --out web/dist/app` (the interactive app,
+seed data only) → upload `web/dist` as a Pages artifact → deploy.
+One-time setup after the repo exists on GitHub:
 
 1. Create the repo and push (see below).
 2. Settings → Pages → Source: **GitHub Actions**.
 3. Push to `main`; the site appears at
-   `https://enonymous1.github.io/product-lookup-poc/`.
+   `https://enonymous1.github.io/product-lookup-poc/`, with the
+   frozen lookup app at `/app/`.
 
 The site is fully static (`base: './'`, no backend, no lookup
 service) — it works from any static host, not just Pages.

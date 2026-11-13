@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}product-lookup-poc{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <nav>
+    <a class="brand" href="/">product-lookup-poc</a>
+    <a href="/products">Products</a>
+    <a href="/ingest">Ingest</a>
+    <a href="/manifest">Manifest</a>
+  </nav>
+</header>
+{% if config.FROZEN %}
+<div class="frozen-banner">
+  Static preview — sample data ({{ seed_count }} products). Search uses the
+  frozen snapshot below; ingest, edit and delete need the live app:
+  <code>product-lookup serve</code>. Nothing here writes to a database.
+</div>
+{% endif %}
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+<ul class="flashes">
+  {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% endwith %}
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+  <p>Barcode in, schematized product record out. Private POC — data stays on your machine.</p>
+</footer>
+</body>
+</html>

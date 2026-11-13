@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Products — product-lookup-poc{% endblock %}
+{% block content %}
+<h1>Products <span class="muted">({{ total }})</span></h1>
+<form action="/products" method="get" class="search">
+  <label for="q">Filter by name or barcode</label>
+  <input id="q" name="q" value="{{ query }}" placeholder="e.g. Nutella">
+  <button type="submit">Filter</button>
+  {% if query %}<a href="/products">Clear</a>{% endif %}
+</form>
+{% if products %}
+<table>
+  <thead><tr><th>Name</th><th>Brand</th><th>Barcode</th><th>GTIN-14</th><th>Source</th></tr></thead>
+  <tbody>
+  {% for p in products %}
+    <tr>
+      <td><a href="/product/{{ p.barcode_normalized }}">{{ p.name }}</a></td>
+      <td>{{ p.brand }}</td>
+      <td><code>{{ p.barcode }}</code></td>
+      <td><code>{{ gtin14(p.barcode) or "—" }}</code></td>
+      <td>{{ p.source }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<nav class="pager">
+  {% if page > 1 %}<a href="/products?page={{ page - 1 }}{% if query %}&amp;q={{ query }}{% endif %}">← Newer</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="/products?page={{ page + 1 }}{% if query %}&amp;q={{ query }}{% endif %}">Older →</a>{% endif %}
+</nav>
+{% else %}
+<p class="muted">No products{% if query %} matching “{{ query }}”{% endif %}.</p>
+{% endif %}
+{% endblock %}

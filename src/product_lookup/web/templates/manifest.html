@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Ingest history — product-lookup-poc{% endblock %}
+{% block content %}
+<h1>Ingest history</h1>
+<p class="muted">One line per ingestion, never rewritten. The database mirrors it in the
+<code>ingested_sources</code> table, keyed by SHA-256.</p>
+<p><a href="/manifest?verify=1">Verify which source files still exist</a>{% if verify %} (verified){% endif %}</p>
+{% if entries %}
+<table>
+  <thead><tr><th>Date</th><th>Status</th><th>Kind</th><th>File</th><th>Size</th><th>Rows kept</th><th>SHA-256</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td>{{ e.ingested_at[:10] }}</td>
+      <td>{{ e.status }}</td>
+      <td>{{ e.kind }}</td>
+      <td>{{ e.filename }}</td>
+      <td>{{ e.size_bytes }}</td>
+      <td>{{ e.rows_kept }}</td>
+      <td><code>{{ e.sha256[:16] }}…</code></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Nothing ingested yet — <a href="/ingest">ingest a dump</a> to start the history.</p>
+{% endif %}
+{% endblock %}

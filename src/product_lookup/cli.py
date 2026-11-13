@@ -223,6 +223,50 @@ def cmd_gs1(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Start the local web UI (Flask, localhost only by default)."""
+    try:
+        from product_lookup.web.app import WebConfig, create_app
+    except ImportError:
+        print('Error: the web UI needs Flask — pip install -e ".[web]" in this venv')
+        return 2
+    host = args.host
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        print(
+            f"Refusing to bind {host}: this app reads and writes your products.db, "
+            "so it only serves on loopback. Use --host 127.0.0.1 (the default)."
+        )
+        return 2
+    app = create_app(WebConfig(data_dir=_data_dir(args), host=host, port=args.port))
+    print(f"Serving product-lookup on http://{host}:{args.port}/ (local only, Ctrl+C to stop)")
+    app.run(host=host, port=args.port, use_reloader=False, threaded=True)
+    return 0
+
+
+def cmd_freeze(args: argparse.Namespace) -> int:
+    """Freeze the seed dataset to a static site for GitHub Pages."""
+    try:
+        from product_lookup.web.freeze import freeze_seed
+    except ImportError:
+        print('Error: freeze needs Flask — pip install -e ".[web]" in this venv')
+        return 2
+    out = Path(args.out)
+    seed_file = Path(args.seed_file) if args.seed_file else None
+    if seed_file is not None and not seed_file.exists():
+        print(f"freeze: seed file not found: {seed_file}")
+        return 2
+    result = freeze_seed(out, seed_file=seed_file)
+    print(
+        f"froze {result['products']} seed products to {result['out']} "
+        f"({len(result['files'])} files)"
+    )
+    print(
+        "Sample data only — the live database was not read. "
+        "Serve it locally or publish it to GitHub Pages."
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="product-lookup",
@@ -298,6 +342,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_gs1.add_argument("value", help="barcode, or a https://…/01/<gtin> Digital Link URI")
     p_gs1.add_argument("--domain", default="", help="resolver domain to build a Digital Link with")
     p_gs1.set_defaults(func=cmd_gs1)
+
+    p_serve = sub.add_parser("serve", help="start the local web UI (localhost only)")
+    p_serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
+    p_serve.add_argument("--port", type=int, default=5000, help="port (default: 5000)")
+    p_serve.set_defaults(func=cmd_serve)
+
+    p_freeze = sub.add_parser(
+        "freeze", help="render the web UI to a static site (seed data only) for GitHub Pages"
+    )
+    p_freeze.add_argument("--out", default="site", help="output directory (default: site)")
+    p_freeze.add_argument(
+        "--seed-file",
+        default="",
+        help="seed JSON to freeze (default: sample/seed_products.json)",
+    )
+    p_freeze.set_defaults(func=cmd_freeze)
     return parser
 
 
