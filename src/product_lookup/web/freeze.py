@@ -47,6 +47,10 @@ class FreezeResult(TypedDict):
     products: int
 
 
+#: Rows read per page while freezing; the freeze pages through the
+#: whole table instead of capping at a fixed total (v0.5.1).
+FREEZE_PAGE_SIZE = 500
+
 # Routes the freeze renders, and the file each becomes.
 ROUTES = {
     "/": "index.html",
@@ -55,7 +59,10 @@ ROUTES = {
     "/ingest": "ingest.html",
 }
 
-_ATTR_RE = re.compile(r'(href|src|action)="(/[^"]*)"')
+# Double- and single-quoted attributes: a single-quoted href would
+# otherwise survive the rewrite silently (templates use double quotes
+# today, but the freeze should not depend on that).
+_ATTR_RE = re.compile(r"""(href|src|action)=(["'])(/[^"']*)\2""")
 
 
 def _rewrite_links(html: str, product_files: dict[str, str]) -> str:
@@ -67,15 +74,15 @@ def _rewrite_links(html: str, product_files: dict[str, str]) -> str:
     """
 
     def replace(match: re.Match[str]) -> str:
-        attr, path = match.group(1), match.group(2)
+        attr, quote, path = match.group(1), match.group(2), match.group(3)
         if attr == "action":
-            return f'{attr}="#"'  # frozen forms are inert
+            return f"{attr}={quote}#{quote}"  # frozen forms are inert
         if path in ROUTES:
-            return f'{attr}="{ROUTES[path]}"'
+            return f"{attr}={quote}{ROUTES[path]}{quote}"
         if path in product_files:
-            return f'{attr}="{product_files[path]}"'
+            return f"{attr}={quote}{product_files[path]}{quote}"
         if path.startswith("/static/"):
-            return f'{attr}="{path[len("/static/") :]}"'
+            return f"{attr}={quote}{path[len('/static/') :]}{quote}"
         return match.group(0)  # anything else: leave alone
 
     return _ATTR_RE.sub(replace, html)
@@ -101,7 +108,16 @@ def freeze_app(data_dir: Path, out_dir: str | Path, *, seed_count: int) -> Freez
 
     conn = open_db(data_dir / "products.db")
     try:
-        rows = list_products(conn, limit=1000)
+        # Page through every row: the old limit=1000 silently dropped
+        # any product past the thousandth from the frozen site.
+        rows = []
+        offset = 0
+        while True:
+            batch = list_products(conn, limit=FREEZE_PAGE_SIZE, offset=offset)
+            if not batch:
+                break
+            rows.extend(batch)
+            offset += len(batch)
     finally:
         conn.close()
     for product in rows:

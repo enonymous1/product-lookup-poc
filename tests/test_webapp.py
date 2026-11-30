@@ -123,10 +123,27 @@ def test_manifest_page_and_api(client) -> None:
     assert [row["name"] for row in resp.get_json()] == ["Nutella"]
 
 
+def test_cross_site_post_rejected_same_origin_post_allowed(client) -> None:
+    test_client, _ = client
+    # A POST with a foreign Origin is a cross-site form submit: 403.
+    resp = test_client.post(
+        "/product/3017620422003/delete", headers={"Origin": "https://evil.example"}
+    )
+    assert resp.status_code == 403
+    # Same-origin POSTs go through (test client sends no Host header
+    # match issue: Origin naming the test host is accepted).
+    resp = test_client.post("/product/3017620422003/delete", headers={"Origin": "http://localhost"})
+    assert resp.status_code == 302
+    # No Origin at all (curl, non-browser clients) is allowed — there
+    # is nothing to compare — so this is a same-origin check, not auth.
+    # (Proven by every other POST test in this file, which sends none.)
+
+
 def test_serve_refuses_non_loopback_host() -> None:
     import argparse
 
     from product_lookup.cli import cmd_serve
 
-    args = argparse.Namespace(host="0.0.0.0", port=5000, data_dir="data")
+    # noqa: S104 — the 0.0.0.0 here is test input asserting the refusal, not a bind.
+    args = argparse.Namespace(host="0.0.0.0", port=5000, data_dir="data")  # noqa: S104
     assert cmd_serve(args) == 2

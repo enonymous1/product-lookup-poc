@@ -49,6 +49,8 @@ def _pace() -> None:
 def robots_allowed(url: str, timeout: float = 10.0) -> bool:
     """True when robots.txt allows this URL (or cannot be fetched)."""
     parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
     robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
     parser = urllib.robotparser.RobotFileParser(robots_url)
     try:
@@ -164,12 +166,16 @@ class Throttled(Exception):
 
 def lookup_url(code: str, url: str, timeout: float = 15.0) -> Product | None:
     """Fetch one URL for one barcode; None on miss / disallow / error."""
+    # S310 fix (v0.5.1): the URL is caller-supplied, so only http(s)
+    # may reach urlopen — a file:// URL must never be fetched.
+    # robots_allowed enforces the same scheme check for robots.txt.
     if not robots_allowed(url, timeout=timeout):
         return None
     _pace()
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    # Scheme checked above (http(s) only) — see the S310 noqa below.
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             content_type = response.headers.get_content_type()
             if content_type != "text/html":
                 return None

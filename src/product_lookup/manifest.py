@@ -20,8 +20,15 @@ Recorded per source: kind (``opf_dump`` / ``off_jsonl`` / ``usda_zip`` / ``usda_
 / ``goupc_bulk``), original filename + path as supplied, download
 URL when you have one, size in bytes, SHA-256 of the file as
 ingested, rows seen / rows kept (named rows that entered the index),
-ingested_at, and status (``present`` / ``deleted`` — updated by
-``manifest --verify``, never by deleting the file itself).
+ingested_at, and status (``present`` / ``deleted``).
+
+Source of truth, decided in v0.5.1: ``data/manifest.jsonl`` is the
+append-only *history* — a line records the status at ingest time and
+is never rewritten. ``products.db`` table ``ingested_sources`` is the
+*current-status mirror*: ``manifest --verify`` (and the web UI's
+``?verify=1``) re-checks the disk and writes the corrected status
+into the DB only. The JSONL line stays as history; the DB says what
+is true now.
 
 Workflow: ``product-lookup ingest <file> [--url URL]`` records the
 file and loads its named rows into ``products.db``. Then delete the
@@ -134,13 +141,15 @@ def already_ingested(manifest_path: Path, sha256: str) -> IngestedSource | None:
     return None
 
 
-def verify_manifest(manifest_path: Path) -> list[IngestedSource]:
+def verify_manifest(manifest_path: Path, db_path: Path | None = None) -> list[IngestedSource]:
     """Re-check each entry's file: present on disk, or deleted since ingest.
 
     Returns updated entries (status corrected). The history file
-    itself is *not* rewritten by verify — history is append-only, so
-    a deletion is recorded as a new line only by ``ingest``/``mark_deleted``.
-    Callers that want the DB status updated should use ``mark_deleted``.
+    itself is *not* rewritten by verify — history is append-only.
+    When ``db_path`` names an existing database, the corrected status
+    is written into its ``ingested_sources`` mirror (the DB is the
+    current-status view; the JSONL is the history). A missing DB is
+    not created by a verify.
     """
     verified: list[IngestedSource] = []
     for entry in load_manifest(manifest_path):
@@ -149,6 +158,19 @@ def verify_manifest(manifest_path: Path) -> list[IngestedSource]:
         verified.append(
             IngestedSource(**{**entry.to_dict(), "status": status})  # type: ignore[arg-type]
         )
+    if db_path is not None and db_path.exists():
+        from product_lookup.store import open_db
+
+        conn = open_db(db_path)
+        try:
+            for entry in verified:
+                conn.execute(
+                    "UPDATE ingested_sources SET status = ? WHERE sha256 = ?",
+                    (entry.status, entry.sha256),
+                )
+            conn.commit()
+        finally:
+            conn.close()
     return verified
 
 

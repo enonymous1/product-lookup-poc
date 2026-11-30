@@ -1,9 +1,59 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from product_lookup import gs1
 from product_lookup.schema import Product
+
+
+def _conformance() -> dict:
+    """Shared GS1 fixture — the same file web/src/gs1.test.ts reads."""
+    return json.loads((Path(__file__).parent / "fixtures" / "gs1_conformance.json").read_text())
+
+
+def test_conformance_fixture() -> None:
+    """Every case in the shared fixture, in both implementations.
+
+    A change to gs1.py that breaks agreement with gs1.ts (or vice
+    versa) fails here and in Vitest — the fixture is the mechanical
+    check the 2026-11-06 review asked for, not a 'keep in sync'
+    comment.
+    """
+    fx = _conformance()
+    for case in fx["check_digit"]:
+        assert gs1.gs1_check_digit(case["payload"]) == case["expected"]
+    for case in fx["gtin"]:
+        assert gs1.is_valid_gtin(case["code"]) is case["valid"]
+        assert gs1.gtin_format(case["code"]) == case["format"]
+        assert gs1.to_gtin14(case["code"]) == case["gtin14"]
+    for case in fx["yymmdd"]:
+        assert gs1._yymmdd_to_iso(case["value"]) == case["expected"]
+    for case in fx["build"]:
+        assert (
+            gs1.build_digital_link(
+                case["domain"],
+                case["gtin"],
+                batch_lot=case.get("batch_lot", ""),
+                serial=case.get("serial", ""),
+                expiry=case.get("expiry", ""),
+                extra_ais=case.get("extra_ais"),
+                link_type=case.get("link_type", ""),
+            )
+            == case["expected"]
+        )
+    for case in fx["parse"]:
+        link = gs1.parse_digital_link(case["uri"])
+        assert link.domain == case["domain"]
+        assert link.gtin14 == case["gtin14"]
+        assert link.batch_lot == case["batch_lot"]
+        assert link.serial == case["serial"]
+        assert link.expiry == case["expiry"]
+        assert link.link_type == case["link_type"]
+        assert link.extra_ais == case["extra_ais"]
+
 
 # Nutella 3017620422003 (EAN-13) -> GTIN-14 03017620422003.
 # Check digit: payload 0301762042200 -> 3 (verified against GS1 Mod-10).

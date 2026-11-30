@@ -30,7 +30,10 @@ jobs:
       - name: Type check
         run: mypy src
       - name: Test
-        run: python -m pytest -q
+        # Coverage is reported by the pytest addopts in pyproject.toml;
+        # CI fails under 80% (measured 82% at v0.5.1 — the gap is the
+        # CLI argument-parser branches and the live network paths).
+        run: python -m pytest -q --cov-fail-under=80
 
   web:
     runs-on: ubuntu-latest

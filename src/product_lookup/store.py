@@ -49,14 +49,12 @@ CREATE TABLE IF NOT EXISTS products (
     confidence REAL NOT NULL,
     degraded INTEGER NOT NULL DEFAULT 0
 );
-CREATE TABLE IF NOT EXISTS runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    started_at TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    total INTEGER NOT NULL DEFAULT 0,
-    found INTEGER NOT NULL DEFAULT 0,
-    degraded INTEGER NOT NULL DEFAULT 0
-);
+-- No `runs` table (dropped in v0.5.1): it was created from v0.1.0
+-- and never written to by anything. measure/backfill already report
+-- to stdout (measure also writes an optional CSV), so there is no
+-- reader for a runs table and no reason to add DB writes to a
+-- read-only measure. Databases created before v0.5.1 keep their
+-- empty runs table harmlessly; new ones simply do not create it.
 -- Provenance mirror of data/manifest.jsonl (see manifest.py).
 -- Keyed by SHA-256, so re-ingesting the same file is a no-op and so
 -- the history survives even after the big source file is deleted.
@@ -325,12 +323,14 @@ def download_image(product: Product, images_dir: Path, timeout: float = 15.0) ->
     target = images_dir / filename
     if target.exists():
         return Product(**{**product.to_dict(), "image_local_path": str(target)})
-    request = urllib.request.Request(
+    # image_url is validated http(s) by Product.__post_init__
+    # (clean_url rejects anything else), so this urlopen is safe.
+    request = urllib.request.Request(  # noqa: S310
         product.image_url,
         headers={"User-Agent": USER_AGENT},
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             content_type = response.headers.get_content_type()
             if not content_type.startswith("image/"):
                 return product

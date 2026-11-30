@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from product_lookup.web.freeze import freeze_seed
+from product_lookup.schema import Product
+from product_lookup.store import open_db, upsert
+from product_lookup.web import freeze as freeze_mod
+from product_lookup.web.freeze import _rewrite_links, freeze_app, freeze_seed
 from product_lookup.web.seed import load_seed_products
 
 SEED_NAMES = {"Nutella", "Coca-Cola", "Twix glacé", "Sample Biscuits (demo data)"}
@@ -57,6 +60,48 @@ def test_freeze_seed_renders_static_site(tmp_path: Path) -> None:
         "gtin14",
         "category",
     }
+
+
+def test_rewrite_links_handles_single_quotes() -> None:
+    html = "<a href='/product/3017620422003'>x</a><form action='/ingest'>"
+    out = _rewrite_links(html, {"/product/3017620422003": "product-3017620422003.html"})
+    assert "href='product-3017620422003.html'" in out
+    assert "action='#'" in out
+
+
+def test_freeze_pages_past_the_old_1000_cap(tmp_path: Path, monkeypatch) -> None:
+    # v0.5.1: freeze_app pages through the whole table instead of
+    # silently dropping rows past 1000. Shrink the page size to 2 so
+    # 5 products prove the paging loop without 1000 renders.
+    monkeypatch.setattr(freeze_mod, "FREEZE_PAGE_SIZE", 2)
+    data_dir = tmp_path / "data"
+    conn = open_db(data_dir / "products.db")
+    # (barcode, normalized): Coca-Cola's normalized form drops the
+    # leading zero, as normalize_barcode does — storing the raw code
+    # as the key would make the detail page 404.
+    for i, (code, normalized) in enumerate(
+        [
+            ("3017620422003", "3017620422003"),
+            ("049000050103", "49000050103"),
+            ("5000159484695", "5000159484695"),
+            ("5901234123457", "5901234123457"),
+            ("4006381333931", "4006381333931"),
+        ]
+    ):
+        upsert(
+            conn,
+            Product(
+                barcode=code,
+                barcode_normalized=normalized,
+                name=f"Product {i}",
+                brand="Test",
+                source="seed",
+            ),
+        )
+    conn.close()
+    result = freeze_app(data_dir, tmp_path / "site", seed_count=5)
+    assert result["products"] == 5
+    assert len(list((tmp_path / "site").glob("product-*.html"))) == 5
 
 
 def test_freeze_never_touches_the_real_data_dir(tmp_path: Path) -> None:

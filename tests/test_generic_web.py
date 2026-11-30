@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from product_lookup.sources.generic_web import extract_product
+from product_lookup.sources.generic_web import extract_product, lookup_url, robots_allowed
 
 JSON_LD_PAGE = """<html><head>
 <script type="application/ld+json">
@@ -37,3 +37,12 @@ def test_og_fallback_when_no_json_ld() -> None:
 
 def test_no_product_returns_none() -> None:
     assert extract_product(NO_PRODUCT_PAGE) is None
+
+
+def test_non_http_url_is_never_fetched() -> None:
+    # S310 fix (v0.5.1): a caller-supplied file:// URL must be a miss,
+    # not a local file read — and robots_allowed must not build a
+    # robots URL out of it either. No network is touched here.
+    assert robots_allowed("file:///etc/passwd") is False
+    assert robots_allowed("ftp://example.com/x") is False
+    assert lookup_url("3017620422003", "file:///etc/passwd") is None

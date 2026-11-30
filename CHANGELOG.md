@@ -1,0 +1,82 @@
+# Changelog
+
+## v0.5.1 — 2026-11-30
+
+Small fix batch from the 2026-11-30 review of v0.5.0 (see
+`~/workspace/your_files/product-lookup-poc-review-2026-11-30.md`).
+No new sources, no behaviour change to lookups.
+
+- **Flask safety (web/app.py):** secret key is now random per start
+  (or `PRODUCT_LOOKUP_SECRET`), porting the voice-generator pattern;
+  POSTs with a foreign `Origin`/`Referer` are rejected (403) — a
+  same-origin check, not auth. The ingest form's server-side path is
+  documented as the operator's own file, by design.
+- **Freeze (web/freeze.py):** pages through the whole products table
+  instead of silently dropping rows past 1,000; link rewriting now
+  handles single-quoted attributes too.
+- **GS1 conformance fixture:** `tests/fixtures/gs1_conformance.json`
+  is consumed by both `tests/test_gs1.py` and `web/src/gs1.test.ts`,
+  so a change to one implementation fails the other's tests. Two
+  divergences fixed on the TS side and pinned: repeated query keys
+  keep the first value, and `!'()*` are percent-encoded in path and
+  query (Python `quote(safe='')` / `urlencode` behaviour).
+- **`runs` table dropped:** created in v0.1.0, never written to by
+  anything; measure/backfill already report to stdout (+ optional
+  CSV). Existing databases keep their empty table harmlessly.
+- **`verify_manifest` source of truth decided:** `manifest.jsonl` is
+  append-only history; `products.db` `ingested_sources` is the
+  current-status mirror, and `--verify` / `?verify=1` now writes the
+  corrected status into the DB (the JSONL line is untouched).
+- **Version single source of truth:** `__version__` in
+  `product_lookup/__init__.py` is the only spelling — `pyproject.toml`
+  reads it dynamically, `web/package.json` and the site footer match
+  it, and `tests/test_version.py` pins all three at 0.5.1. Public
+  wording aligned: the repository is public, the tool runs locally
+  and publishes no registry.
+- **Ruff `S` (bandit) enabled:** caught a real issue — `generic_web`
+  fetched a caller-supplied URL with no scheme check; it now accepts
+  http(s) only (same check in `robots_allowed`). `S101` ignored in
+  tests, where asserts are the mechanism. `S310` noqas on the
+  remaining `urlopen` calls state why each URL is safe (OFF constant;
+  schema-validated image URL).
+- **Coverage reporting:** `pytest-cov` in the dev extra, coverage on
+  every run, CI fails under 80% (measured 82% at v0.5.1 — the gap is
+  CLI parser branches and live network paths). New `tests/test_cli.py`
+  and `tests/test_openfoodfacts.py` lifted coverage from 75%.
+- **Pages workflow:** `upload-pages-artifact` v3 → v5,
+  `deploy-pages` v4 → v5.
+- **Docs/visuals refreshed:** `architecture.svg` now shows the Flask
+  live UI + freeze; `web-frontend.png` re-captured from the rebuilt
+  site; new `flask-ui.png` (frozen app, real capture).
+
+## v0.5.0 — 2026-11-13
+
+Flask live UI (`product-lookup serve`, localhost only) + seed-only
+freeze for GitHub Pages (`product-lookup freeze`). 61 Python tests,
+6 Vitest.
+
+## v0.4.1 — 2026-11-06
+
+Staff review fixes: cached dump index, closed SQLite connections,
+single `USER_AGENT`, shared `Pacer`, public `Throttled`, typed
+`goupc` iterator, real-calendar YYMMDD validation, README rewrite,
+architecture diagram + frontend screenshot.
+
+## v0.4.0 — 2026-11-06
+
+OFF JSONL dump reader; `gtin14` derives from the as-supplied
+barcode, not the zero-stripped normalized form.
+
+## v0.3.0 — 2026-11-06
+
+Schema v2.1 dynamic layer + Schema.org / GS1 JSON-LD export.
+
+## v0.2.0 — 2026-11-06
+
+GS1 identity layer (GTIN-14, Digital Link) + static Vite/TS
+frontend.
+
+## v0.1.0 — 2026-11-06
+
+Schema-first barcode lookup, sources, pipeline, SQLite+JSONL
+store, measure harness.

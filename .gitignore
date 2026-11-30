@@ -18,3 +18,7 @@ web/src/*.js
 *.tsbuildinfo
 
 site/
+
+.coverage
+coverage.xml
+htmlcov/

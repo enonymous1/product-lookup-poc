@@ -104,8 +104,10 @@ export function parseDigitalLink(uri: string): DigitalLink {
     pathAis[ai] = decodeURIComponent(segments[i + 1] as string);
   }
   const queryAis: Record<string, string> = {};
+  // Repeated query keys keep the FIRST value — the Python side does
+  // the same (parse_qs takes v[0]); the conformance fixture pins it.
   parsed.searchParams.forEach((value, key) => {
-    queryAis[key] = value;
+    if (!(key in queryAis)) queryAis[key] = value;
   });
   const linkType = queryAis["linkType"] ?? "";
   delete queryAis["linkType"];
@@ -145,6 +147,15 @@ export interface BuildLinkOptions {
   linkType?: string;
 }
 
+/** encodeURIComponent leaves !'()* bare; Python's quote(safe='') /
+ * urlencode percent-encodes them, so encode them here too — the
+ * conformance fixture pins the exact bytes. */
+function encodeStrict(value: string): string {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (ch) =>
+    `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 export function buildDigitalLink(
   domain: string,
   gtin14: string,
@@ -161,7 +172,7 @@ export function buildDigitalLink(
     ["10", options.batchLot ?? ""],
     ["21", options.serial ?? ""],
   ] as const) {
-    if (value) uri += `/${ai}/${encodeURIComponent(value)}`;
+    if (value) uri += `/${ai}/${encodeStrict(value)}`;
   }
   const query = new URLSearchParams();
   for (const [ai, value] of [
@@ -175,6 +186,9 @@ export function buildDigitalLink(
     if (value) query.set(ai, value);
   }
   if (options.linkType) query.set("linkType", options.linkType);
-  const qs = query.toString();
+  // URLSearchParams leaves !'()* bare in the query too.
+  const qs = query.toString().replace(/[!'()*]/g, (ch) =>
+    `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
   return qs ? `${uri}?${qs}` : uri;
 }

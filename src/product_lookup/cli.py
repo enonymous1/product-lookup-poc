@@ -163,7 +163,11 @@ def cmd_ingest(args: argparse.Namespace) -> int:
 
 def cmd_manifest(args: argparse.Namespace) -> int:
     manifest_path = _data_dir(args) / "manifest.jsonl"
-    entries = verify_manifest(manifest_path) if args.verify else load_manifest(manifest_path)
+    entries = (
+        verify_manifest(manifest_path, _data_dir(args) / "products.db")
+        if args.verify
+        else load_manifest(manifest_path)
+    )
     if not entries:
         print(f"no ingestions recorded yet ({manifest_path} does not exist or is empty)")
         return 0
@@ -270,7 +274,7 @@ def cmd_freeze(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="product-lookup",
-        description="Barcode in, schematized product record out (private POC).",
+        description="Barcode in, schematized product record out (local, offline-first).",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--data-dir", default="data", help="output dir (default: data)")

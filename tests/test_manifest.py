@@ -70,6 +70,33 @@ def test_history_survives_source_deletion(tmp_path: Path) -> None:
     assert product.name == "Coca-Cola"
 
 
+def test_verify_updates_db_mirror_not_the_history_file(tmp_path: Path) -> None:
+    # v0.5.1 decision: manifest.jsonl is append-only history, the DB
+    # ingested_sources table is the current-status mirror. Verify
+    # writes the corrected status into the DB only.
+    import sqlite3
+
+    dump = tmp_path / "products.csv"
+    _write_dump(dump)
+    data_dir = tmp_path / "data"
+    entry, _ = ingest_dump(dump, data_dir=data_dir)
+    dump.unlink()
+    db_path = data_dir / "products.db"
+    verified = verify_manifest(data_dir / "manifest.jsonl", db_path)
+    assert verified[0].status == "deleted"
+    # History file untouched: its line still says present (status at
+    # ingest time); the DB now says deleted (status now).
+    assert load_manifest(data_dir / "manifest.jsonl")[0].status == "present"
+    conn = sqlite3.connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT status FROM ingested_sources WHERE sha256 = ?", (entry.sha256,)
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row is not None and row[0] == "deleted"
+
+
 def test_human_size() -> None:
     assert human_size(500) == "500 B"
     assert human_size(2048) == "2.0 KB"

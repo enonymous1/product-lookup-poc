@@ -26,10 +26,13 @@ template's banner and the search form (frozen pages search the
 
 from __future__ import annotations
 
+import os
+import secrets
 import sqlite3
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
 from werkzeug.wrappers import Response
@@ -78,10 +81,36 @@ def create_app(config: WebConfig | None = None) -> Flask:
     """App factory (the project's Flask convention)."""
     cfg = config or WebConfig()
     app = Flask(__name__, template_folder="templates", static_folder="static")
-    # Localhost UI; the key only signs flash-message cookies.
-    app.secret_key = "product-lookup-poc-local-only"
+    # Random per start (or PRODUCT_LOOKUP_SECRET when set): the old
+    # constant was committed to a public repo, so anyone could forge
+    # session content. Sessions only carry flash messages, which are
+    # set and read within one request cycle, so a per-start key costs
+    # nothing. Same pattern as voice-generator.
+    app.secret_key = os.environ.get("PRODUCT_LOOKUP_SECRET") or secrets.token_hex(32)
     app.config["FROZEN"] = False
     app.plp_config = cfg  # type: ignore[attr-defined]
+
+    @app.before_request
+    def _check_origin() -> None:
+        """Reject cross-site POSTs (localhost CSRF).
+
+        The UI binds localhost with no auth, so a malicious page
+        visited while the server runs could otherwise auto-submit a
+        form POST to /product/<code>/edit, /delete, or /ingest.
+        Same-origin requests carry an Origin (or Referer) naming this
+        host; a present-but-foreign one is rejected. Requests with
+        neither header (curl, some clients) are allowed — there is
+        nothing to compare — so this is a same-origin check, not
+        authentication.
+        """
+        if request.method != "POST":
+            return None
+        origin = request.headers.get("Origin") or request.headers.get("Referer")
+        if not origin:
+            return None
+        if urlparse(origin).netloc != request.host:
+            abort(403)
+        return None
 
     def _conn() -> sqlite3.Connection:
         return open_db(cfg.db_path)
@@ -208,6 +237,11 @@ def create_app(config: WebConfig | None = None) -> Flask:
         was_new = False
         error = ""
         if request.method == "POST":
+            # Server-side path, not an upload: dumps are GBs, and the
+            # operator is the person running this localhost UI — the
+            # path they type (and --delete-source-after on it) is
+            # their own file, by design. The Origin check above is
+            # what stops another site from submitting this form.
             dump_path = Path((request.form.get("dump_file") or "").strip())
             url = (request.form.get("url") or "").strip()
             delete_after = request.form.get("delete_source_after") == "on"
@@ -228,7 +262,11 @@ def create_app(config: WebConfig | None = None) -> Flask:
     @app.get("/manifest")
     def manifest() -> str | Response:
         verify = request.args.get("verify") == "1"
-        entries = verify_manifest(cfg.manifest_path) if verify else load_manifest(cfg.manifest_path)
+        entries = (
+            verify_manifest(cfg.manifest_path, cfg.db_path)
+            if verify
+            else load_manifest(cfg.manifest_path)
+        )
         return render_template("manifest.html", entries=entries, verify=verify)
 
     @app.get("/api/lookup/<code>")

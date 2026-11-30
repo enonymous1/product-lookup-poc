@@ -45,10 +45,11 @@ def fetch_raw(code: str, timeout: float = 10.0) -> tuple[dict[str, Any] | None, 
     hit a transient 5xx — the caller must label, not trust, that run.
     """
     _pace()
+    # URL is built from the https OFF_API constant, never from input.
     url = f"{OFF_API}/{code}.json?fields={OFF_FIELDS}"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             raw: Any = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         return None, exc.code in (429, 500, 502, 503, 504)

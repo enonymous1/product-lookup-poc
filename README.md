@@ -1,8 +1,10 @@
 # product-lookup-poc
 
-> **Barcode in, schematized product record out.** A private, offline-first
-> proof of concept: name, brand, description, image — with the provenance
-> of every answer recorded. Stdlib only, no server, no account, no key.
+> **Barcode in, schematized product record out.** An offline-first
+> proof of concept for local use: name, brand, description, image —
+> with the provenance of every answer recorded. Stdlib only, no
+> server, no account, no key. (The repository is public; the tool
+> itself is not a service and publishes no registry.)
 
 ![Architecture: sources → pipeline → schema → store, with the ingest manifest as a provenance side-channel](docs/assets/architecture.svg)
 
@@ -13,7 +15,7 @@ data first, returns one record in one schema, and proves where it came
 from. It exists because the universal open product databases failed three
 times (Product Open Data stalled, Datakick shut down in 2020, Brocade.io
 was archived in 2025) — on server costs, data pollution, and no B2B
-incentive. This one is deliberately small, private, and local: it looks
+incentive. This one is deliberately small and local: it looks
 things up, it does not publish a registry.
 
 Every source produces the same `Product`:
@@ -146,7 +148,7 @@ that is what `measure` is for.
 
 ```powershell
 # Run the gates (all of them, unpiped — piping through tail masks exit codes)
-python -m pytest -q
+python -m pytest -q        # coverage reported; CI fails under 80%
 ruff check src tests && ruff format --check src tests
 mypy src
 
@@ -204,6 +206,15 @@ change what the public demo shows. The Pages workflow runs the
 freeze into `web/dist/app`, so the deployed site is the story site
 plus the frozen app at `/app/`.
 
+![The frozen app: sample-data banner, search over the 4-product snapshot, inert forms](docs/assets/flask-ui.png)
+
+Localhost safety, v0.5.1: `serve` refuses non-loopback hosts, the
+Flask secret is random per start (or `PRODUCT_LOOKUP_SECRET`), and
+POSTs with a foreign `Origin`/`Referer` are rejected (403) — a
+same-origin check, not auth. The ingest form takes a server-side
+path because dumps are GBs; the operator is the person running the
+localhost UI, and that path is their own file by design.
+
 ### Ingesting large files — and deleting them after
 
 Dumps are GBs; you do not want to keep them around after ingestion.
@@ -257,8 +268,9 @@ sample/
   seed_products.json   # 4 seed products the freeze renders (3 real + 1 mock)
 web/                   # Vite + TypeScript static frontend
 docs/
-  assets/              # architecture.svg, web-frontend.png (real captures)
+  assets/              # architecture.svg, web-frontend.png, flask-ui.png (real captures)
   review-2026-11-06.md # staff review: findings, fixes, open recommendations
+CHANGELOG.md           # version history (v0.5.1 fixes the review's open items)
 ```
 
 ### Conventions that matter
@@ -285,7 +297,7 @@ and the static site.
 
 ### The CLI (this repo)
 
-This is a private POC, not a published package — there is no PyPI
+This is a local-use POC, not a published package — there is no PyPI
 release. "Deploying" it means getting it onto a machine that does
 lookups:
 
