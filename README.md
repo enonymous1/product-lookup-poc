@@ -222,7 +222,7 @@ Dumps are GBs; you do not want to keep them around after ingestion.
 ```powershell
 # 1. Ingest: checksum + size + row counts recorded, rows loaded into SQLite
 product-lookup --data-dir data ingest D:\Downloads\en.openproductsfacts.org.products.csv.gz `
-  --url https://static.openfoodfacts.org/data/en.openproductsfacts.org.products.csv.gz
+  --url https://static.openproductsfacts.org/data/en.openproductsfacts.org.products.csv.gz
 
 # 2. Check the manifest — URL, size, SHA-256, rows kept
 product-lookup --data-dir data manifest
