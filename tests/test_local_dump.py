@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import csv
+import gzip
+import json
 import zipfile
 from pathlib import Path
 
@@ -9,6 +11,7 @@ import pytest
 from product_lookup.sources.local_dump import (
     DumpError,
     detect_format,
+    iter_dump_products,
     iter_dump_rows,
     iter_usda_zip_rows,
 )
@@ -41,6 +44,25 @@ def test_off_dump_only_codes_filter(tmp_path: Path) -> None:
     _write_off_csv(dump)
     rows = list(iter_dump_rows(dump, only_codes={"3017620422003"}))
     assert rows == [("3017620422003", "Nutella", "Ferrero")]
+
+
+def test_jsonl_long_first_line_detects(tmp_path: Path) -> None:
+    # Regression: the real OFF JSONL dump opens with a ~33 KB record,
+    # and detect_format used to read only the first 8192 chars — the
+    # truncated line never parsed as JSON, so a valid dump raised
+    # DumpError ("no 'code' field"). The 'code' key here sits past
+    # the old window on purpose.
+    dump = tmp_path / "products.jsonl.gz"
+    record = {
+        "ingredients_text": "x" * 9000,
+        "code": "3017620422003",
+        "product_name": "Nutella",
+    }
+    with gzip.open(dump, "wt", encoding="utf-8") as handle:
+        handle.write(json.dumps(record) + "\n")
+    assert detect_format(dump) == "off_jsonl"
+    products = list(iter_dump_products(dump))
+    assert [p.barcode for p in products] == ["3017620422003"]
 
 
 def test_unknown_format_raises(tmp_path: Path) -> None:

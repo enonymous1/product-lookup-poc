@@ -107,8 +107,16 @@ def detect_format(source: Path) -> str:
             return "usda_zip"
         raise DumpError(f"USDA zip needs a branded_food.csv entry: {source}; found: {names}")
     with _dump_text(source) as text:
-        sample = text.read(8192)
-    first_line = next((line for line in sample.splitlines() if line.strip()), "")
+        # Read the whole first non-blank line, not a fixed-size
+        # sample: a real OFF JSONL record runs ~33 KB, and the old
+        # 8192-char window truncated it, so json.loads failed and a
+        # valid dump raised DumpError ("no 'code' field"). One line is
+        # one record, the same unit the streaming readers handle.
+        first_line = ""
+        for line in text:
+            if line.strip():
+                first_line = line
+                break
     # JSONL first: a JSON object line is not a CSV header, and the
     # CSV sniff below would misread it. (Inline here, not via
     # off_jsonl.is_off_jsonl — that module imports from this one.)

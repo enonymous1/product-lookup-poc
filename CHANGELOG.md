@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.2 — 2026-11-30
+
+One real bug, caught by the first big ingest on the Windows box
+(#2b): `detect_format` read only the first 8192 chars of a dump
+before sniffing its shape. A real OFF JSONL record runs ~33 KB, so
+the truncated first line never parsed as JSON and a valid 13.8 GB
+dump raised `DumpError: Dump starts with JSON but no 'code' field`
+— even though the record does carry `code`, past the old window.
+`detect_format` now reads the whole first non-blank line (one
+record, the same unit the streaming readers handle); `is_off_jsonl`
+already read full lines and needed no change. Regression test
+`test_jsonl_long_first_line_detects` pins a `code` key past 8192
+chars, and the fix was verified against a Range-fetched head of
+the live dump (`detect_format` → `off_jsonl`).
+
+Also in this commit: the OPF dump URL in the README used the wrong
+host (`static.openfoodfacts.org` → 404); the dumps live on
+`static.openproductsfacts.org` (verified 200, 6,660,420 bytes).
+
 ## v0.5.1 — 2026-11-30
 
 Small fix batch from the 2026-11-30 review of v0.5.0 (see
