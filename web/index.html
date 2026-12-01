@@ -7,6 +7,7 @@
       name="description"
       content="product-lookup-poc: barcode in, schematized product out — privately, locally. The GS1 story, schema v2, and a live GS1 Digital Link parser."
     />
+    <meta name="color-scheme" content="light dark" />
     <title>product-lookup-poc — barcode in, product out</title>
   </head>
   <body>
@@ -20,10 +21,98 @@
           never depends on a gated registry to do it. No server, no account,
           no public lookup database — the lookup runs on your own machine.
         </p>
+        <p class="hero-links">
+          <a href="#quickstart">Quickstart</a> ·
+          <a href="#verified">Verified numbers</a> ·
+          <a href="app/index.html">Try the frozen app</a>
+        </p>
       </div>
     </header>
 
     <main>
+      <section id="verified">
+        <h2>Verified, not promised</h2>
+        <p>
+          Measured on Windows, 2026-11-30 – 2026-12-01, against the real
+          dumps — not the four-product sample.
+        </p>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-num">4,593,374</div>
+            <div class="stat-label">
+              Open Food Facts JSONL rows ingested (13.8 GB dump, SHA-256 in
+              the manifest)
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">33,254</div>
+            <div class="stat-label">
+              Open Products Facts CSV rows ingested
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">3 / 5</div>
+            <div class="stat-label">
+              Sample barcodes found by the ingested database, with
+              <code>--no-api</code> — no network involved
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">0</div>
+            <div class="stat-label">
+              Rows lost: the 13.8 GB source was deleted after ingest; the
+              products answer from SQLite
+            </div>
+          </div>
+        </div>
+        <p class="small muted">
+          Same two misses (<code>7613035501008</code>,
+          <code>400841022</code>) as the live-API measure — the database and
+          the API agree. Every ingestion is recorded in
+          <code>data/manifest.jsonl</code> with URL, size, SHA-256 and rows
+          kept.
+        </p>
+      </section>
+
+      <section id="quickstart">
+        <h2>Quickstart</h2>
+        <p>
+          Python 3.10+, no third-party packages for the CLI itself. From the
+          repo root:
+        </p>
+        <div class="cmd">
+          <pre id="cmd-install">pip install -e .</pre>
+          <button type="button" class="copy-btn" data-copy="cmd-install">
+            Copy
+          </button>
+        </div>
+        <div class="cmd">
+          <pre id="cmd-lookup">product-lookup lookup 3017620422003</pre>
+          <button type="button" class="copy-btn" data-copy="cmd-lookup">
+            Copy
+          </button>
+        </div>
+        <div class="cmd">
+          <pre id="cmd-ingest">product-lookup --data-dir data ingest data\en.openproductsfacts.org.products.csv.gz --url https://static.openproductsfacts.org/data/en.openproductsfacts.org.products.csv.gz --delete-source-after</pre>
+          <button type="button" class="copy-btn" data-copy="cmd-ingest">
+            Copy
+          </button>
+        </div>
+        <div class="cmd">
+          <pre id="cmd-measure">product-lookup --data-dir data measure sample\barcodes.csv --no-api</pre>
+          <button type="button" class="copy-btn" data-copy="cmd-measure">
+            Copy
+          </button>
+        </div>
+        <p class="small muted">
+          The ingest command downloads the Open Products Facts dump first
+          (6.7 MB); the full Open Food Facts JSONL is 13.8 GB — check disk
+          space, ingest, verify with
+          <code>product-lookup --data-dir data manifest --verify</code>, then
+          delete the source.
+        </p>
+      </section>
+
       <section id="why">
         <h2>Why this exists</h2>
         <p>
@@ -115,6 +204,20 @@
           (<code>product-lookup serve</code>); the copy here is a frozen
           sample of four products.
         </p>
+        <figure class="app-shot">
+          <a href="app/index.html">
+            <img
+              src="assets/flask-ui.png"
+              alt="The frozen lookup app: home page with the sample-data banner and four seed products"
+              width="1280"
+              height="1400"
+            />
+          </a>
+          <figcaption>
+            The frozen app, as deployed here — four seed products, inert
+            forms, sample-data banner.
+          </figcaption>
+        </figure>
       </section>
 
       <section id="schema">
@@ -192,6 +295,48 @@
         </p>
       </section>
 
+      <section id="roadmap">
+        <h2>Sources: done, measuring, next</h2>
+        <p>
+          Each source is measured before an adapter is built. A hit rate
+          measured while throttled is labelled degraded, not trusted.
+        </p>
+        <ul class="roadmap">
+          <li>
+            <span class="status status-done">Done</span>
+            <strong>Open Food Facts JSONL</strong> — 4,593,374 rows
+            ingested, 2026-11-30.
+          </li>
+          <li>
+            <span class="status status-done">Done</span>
+            <strong>Open Products Facts CSV</strong> — 33,254 rows ingested,
+            2026-11-30.
+          </li>
+          <li>
+            <span class="status status-measuring">Measuring</span>
+            <strong>MusicBrainz</strong> —
+            <code>scripts/measure_musicbrainz.py</code> streams
+            <code>release.tar.xz</code> (~23.6 GB); start with
+            <code>--limit 100000</code>.
+          </li>
+          <li>
+            <span class="status status-next">Next</span>
+            <strong>Open Library</strong> — monthly editions dump, ~9.2 GB;
+            needs ISBN-10 → ISBN-13 first.
+          </li>
+          <li>
+            <span class="status status-later">Later</span>
+            <strong>Wikidata</strong> — targeted SPARQL reverse lookup
+            (P3962) for unmatched codes only, never a bulk dump.
+          </li>
+          <li>
+            <span class="status status-later">Later</span>
+            <strong>Brocade.io / Datakick seed</strong> — measure only;
+            ~6,000 legacy records, licence murky.
+          </li>
+        </ul>
+      </section>
+
       <section id="not">
         <h2>What this is not</h2>
         <p>
@@ -216,7 +361,7 @@
           check any figure before quoting it.
         </p>
         <p class="small muted">
-          product-lookup-poc v0.6.0 · Python CLI (stdlib only) + this static
+          product-lookup-poc v0.6.1 · Python CLI (stdlib only) + this static
           site · MIT
         </p>
       </section>

@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.6.1 — 2026-12-01
+
+Pages site update, so the site reflects what the project has proven
+rather than only what it intends. New **Verified** section: OFF JSONL
+4,593,374 + OPF 33,254 rows ingested, sample measure 3/5 from the
+ingested database with `--no-api`, 0 rows lost after deleting the
+13.8 GB source. New **Quickstart** with copy-paste commands (copy
+buttons, clipboard API with a select + `execCommand` fallback) and a
+**Sources** roadmap with status pills (OFF/OPF done, MusicBrainz
+measuring, Open Library next, Wikidata + Brocade later). The frozen
+app is now a screenshot card (`web/public/assets/flask-ui.png`, copied
+from `docs/assets/`) instead of a bare text link. The site is now
+system-aware light/dark (`prefers-color-scheme`, `color-scheme: light
+dark`) per the standing theming rule — it was dark-only before.
+
 ## v0.6.0 — 2026-12-01
 
 MusicBrainz, measured first (review option D, after the #2 data

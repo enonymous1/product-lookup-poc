@@ -162,6 +162,41 @@ function wireDemo(): void {
   runDemo();
 }
 
+function wireCopyButtons(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const target = document.getElementById(button.dataset.copy ?? "");
+      if (!target) return;
+      const text = target.textContent ?? "";
+      const done = (): void => {
+        const label = button.textContent;
+        button.textContent = "Copied";
+        window.setTimeout(() => {
+          button.textContent = label;
+        }, 1500);
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(done, () => fallbackCopy(target, done));
+      } else {
+        fallbackCopy(target, done);
+      }
+    });
+  });
+}
+
+function fallbackCopy(target: HTMLElement, done: () => void): void {
+  // Clipboard API unavailable (non-secure context): select + execCommand.
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  document.execCommand("copy");
+  selection?.removeAllRanges();
+  done();
+}
+
 renderTimeline();
 renderSchema();
 wireDemo();
+wireCopyButtons();
