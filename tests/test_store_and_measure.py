@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from product_lookup.measure import MeasureReport, read_codes
+from product_lookup.measure import MeasureReport, measure, read_codes
 from product_lookup.schema import Product
 from product_lookup.store import lookup_db, open_db, upsert
 
@@ -49,3 +49,34 @@ def test_measure_report_hit_rate() -> None:
     report = MeasureReport(total=4, found=1)
     assert report.hit_rate == 0.25
     assert MeasureReport().hit_rate == 0.0
+
+
+def test_measure_consults_ingested_db(tmp_path: Path) -> None:
+    # Regression: measure() never passed a db_path to the pipeline,
+    # so `measure --no-api` on a database holding 4.6M rows reported
+    # 0/5 — it only ever consulted live dump files + the API.
+    db_path = tmp_path / "products.db"
+    conn = open_db(db_path)
+    try:
+        assert upsert(
+            conn,
+            Product(
+                barcode="3017620422003",
+                barcode_normalized="3017620422003",
+                name="Nutella",
+                brand="Ferrero",
+                source="opf_dump",
+            ),
+        )
+    finally:
+        conn.close()
+    report = measure(
+        ["3017620422003", "999"],
+        use_openfoodfacts=False,
+        db_path=db_path,
+    )
+    assert (report.total, report.found) == (2, 1)
+    assert report.by_source["opf_dump"] == 1
+    assert report.misses == ["999"]
+    # Without the db_path the same codes miss with the API off.
+    assert measure(["3017620422003"], use_openfoodfacts=False).found == 0

@@ -60,12 +60,18 @@ def measure(
     *,
     dump_files: list[Path] | None = None,
     use_openfoodfacts: bool = True,
+    db_path: Path | None = None,
     limit: int = 100,
 ) -> MeasureReport:
     report = MeasureReport()
     for code in codes[:limit]:
         report.total += 1
-        product, degraded = lookup(code, dump_files=dump_files, use_openfoodfacts=use_openfoodfacts)
+        product, degraded = lookup(
+            code,
+            dump_files=dump_files,
+            use_openfoodfacts=use_openfoodfacts,
+            db_path=db_path,
+        )
         if degraded:
             report.degraded += 1
         if product is None:

@@ -107,6 +107,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
         codes,
         dump_files=_dump_files(args),
         use_openfoodfacts=not args.no_api,
+        db_path=_db_path(args),
         limit=args.limit,
     )
     if args.output:

@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.5.3 — 2026-12-01
+
+Second real bug from the #2b verification, same class as v0.5.2
+(a path that was never exercised against real ingested data):
+`measure` never consulted the ingested SQLite database. `cmd_measure`
+did not pass a `db_path` and `measure()` had no such parameter, so
+`measure --no-api` on a database holding 4,593,374 rows reported
+0/5 — it only ever checked live dump files (none passed) + the API.
+The earlier 3/5 sample measures were API-only hits; the database
+was never measured at all. `measure()` now takes `db_path` and
+`cmd_measure` passes `_db_path(args)`, matching `cmd_lookup` and
+`cmd_backfill`. Regression test `test_measure_consults_ingested_db`
+pins a DB hit with the API off, and a miss without the `db_path`.
+
 ## v0.5.2 — 2026-11-30
 
 One real bug, caught by the first big ingest on the Windows box
