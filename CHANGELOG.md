@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.6.0 — 2026-12-01
+
+MusicBrainz, measured first (review option D, after the #2 data
+proof): `scripts/measure_musicbrainz.py` streams a MusicBrainz JSON
+release dump without extracting it and reports releases with a
+barcode, valid-GTIN rate, distinct valid barcodes, and sample rows.
+Verified facts, corrected from the 2026-11-06 plan: the JSON dump is
+a *tarball* — `release.tar.xz`, ~23.6 GB compressed, holding one
+JSONL member `mbdump/release` (~373 GB decompressed), snapshots
+twice weekly, core data CC0. The script opens the member inside the
+tar (also accepts plain `.jsonl[.xz|.gz]`), streams with `lzma` /
+`gzip` / `tarfile` (stdlib only), validates barcodes with the
+existing `gs1.is_valid_gtin`, prints progress to stderr every
+200,000 lines, and takes `--limit` — start with 100,000 releases,
+since a full run streams ~373 GB and takes hours. 5 new tests
+(tar.xz / .jsonl / .jsonl.gz fixtures, bad lines, `--limit`, CLI);
+the script was also run against a Range-fetched head of the live
+dump (3 records, 2 valid barcodes, artists extracted).
+
 ## v0.5.3 — 2026-12-01
 
 Second real bug from the #2b verification, same class as v0.5.2

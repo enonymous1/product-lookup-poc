@@ -359,13 +359,19 @@ walk (never `git archive`) so it includes `.git`.
 Sector-specific dumps, in build order. Each one gets measured
 before an adapter is built.
 
-1. **MusicBrainz** (music) — next. Core dump `mbdump.tar.bz2` is
-   CC0, snapshots twice a week; releases carry barcode, title,
-   artist, label, catalog number. Prefer the JSON dumps (JSONL,
-   xz-compressed, one file per entity type) over the Postgres
-   `COPY` dump — they fit the streaming readers here. Measure
-   first: count releases with a barcode; the same barcode can
-   appear on multiple reissues, so first-wins dedupe matters.
+1. **MusicBrainz** (music) — measuring now. Core data is CC0,
+   snapshots twice a week; releases carry barcode, title, artist,
+   label, catalog number. The JSON dump is a *tarball* —
+   `release.tar.xz`, ~23.6 GB compressed, holding one JSONL member
+   `mbdump/release` (~373 GB decompressed) — not a bare `.jsonl.xz`
+   as the 2026-11-06 note assumed; the Postgres `COPY` dump
+   (`mbdump.tar.bz2`) is still the wrong shape for the streaming
+   readers here. `scripts/measure_musicbrainz.py` streams the member
+   inside the tar and counts releases with a barcode, valid-GTIN
+   rate, and distinct valid barcodes (the same barcode appears on
+   many reissues, so first-wins dedupe matters). Start with
+   `--limit 100000` — a full run streams ~373 GB and takes hours.
+   Build the adapter only if the measure is good.
 2. **Open Library** (books) — second. Monthly dumps, editions
    ~9.2 GB compressed, CC0 metadata; TSV with a JSON record per
    line. ISBN-13 is already an EAN-13, but ISBN-10 needs a
