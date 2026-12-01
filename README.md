@@ -116,10 +116,10 @@ CLI, locally. See `web/README.md`.
   and dev tools.
 - **Node 20+ and npm** — only for the `web/` frontend (`npm ci`,
   `npm test`, `npm run build`).
-- **Disk space, if you ingest dumps**: the OFF JSONL dump is ~13.4 GB
-  compressed; the Open Library editions dump (a planned source) is
-  ~9.2 GB. Ingest, then delete the source — that workflow is the
-  point of the manifest (below).
+- **Disk space, if you ingest dumps**: the OFF JSONL dump is ~13.8 GB
+  compressed (13,834,448,639 bytes, verified 2026-11-30); the Open
+  Library editions dump (a planned source) is ~9.2 GB. Ingest, then
+  delete the source — that workflow is the point of the manifest (below).
 - **No accounts, keys, or paid services.** The OFF API needs no key
   (send a User-Agent; the client does). The Go-UPC live API is
   deliberately not wired up.
@@ -234,6 +234,13 @@ product-lookup --data-dir data manifest
 # 4. Later, verify what is still on disk vs already reclaimed
 product-lookup --data-dir data manifest --verify
 ```
+
+Verified 2026-11-30 on Windows: OPF CSV 33,254 rows + OFF JSONL
+4,593,374 rows ingested (SHA-256 recorded in the manifest), then
+`measure sample\barcodes.csv --no-api` reads 3/5 from the ingested
+database with no network — same two misses (`7613035501008`,
+`400841022`) as the live-API measure. The sample's food codes answer
+from the database, not the API.
 
 Re-ingesting the same file (same SHA-256, even under a different
 filename) is detected and skipped — no duplicates, no re-load.
