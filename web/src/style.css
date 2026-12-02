@@ -57,6 +57,59 @@ code {
   overflow-wrap: anywhere;
 }
 
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  z-index: 20;
+  font-weight: 700;
+}
+.skip-link:focus { top: 0.5rem; }
+
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.nav-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.6rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.nav-brand {
+  font-weight: 800;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-links::-webkit-scrollbar { display: none; }
+
+.nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.95rem;
+}
+.nav-links a:hover { color: var(--text); text-decoration: underline; }
+
 header.hero {
   padding: 4rem 1.25rem 2.5rem;
   border-bottom: 1px solid var(--line);
@@ -167,7 +220,7 @@ ul.roadmap li {
 .status-later { color: var(--muted); }
 
 main { padding: 0 1.25rem; }
-section { padding: 2.5rem 0; border-bottom: 1px solid var(--line); }
+section { padding: 2.5rem 0; border-bottom: 1px solid var(--line); scroll-margin-top: 4rem; }
 section p { max-width: 72ch; }
 .muted { color: var(--muted); }
 .small { font-size: 0.9rem; }

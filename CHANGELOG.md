@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.2 — 2026-12-02
+
+Sticky section nav on the Pages site (10 sections, ~14,000 px tall, and
+the only way around was scrolling or the three hero links). Wordmark on
+the left, seven short links — Verified, Quickstart, Why, Try it,
+Schema, How it works, Sources — one per act; Timeline, What this is
+not, and Licences stay reachable by scrolling. No JavaScript: the link
+row scrolls sideways on mobile instead of a hamburger, the bar is
+theme-aware through the existing light/dark variables, sections get
+`scroll-margin-top` so anchors don't slide under the bar, and a skip
+link jumps to `#main`. Hero links stay as the front-door shortcuts.
+
 ## v0.6.1 — 2026-12-01
 
 Pages site update, so the site reflects what the project has proven

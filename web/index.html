@@ -11,7 +11,22 @@
     <title>product-lookup-poc — barcode in, product out</title>
   </head>
   <body>
-    <header class="hero">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <nav class="site-nav" aria-label="Sections">
+      <div class="nav-wrap">
+        <a class="nav-brand" href="#top">product-lookup-poc</a>
+        <div class="nav-links">
+          <a href="#verified">Verified</a>
+          <a href="#quickstart">Quickstart</a>
+          <a href="#why">Why</a>
+          <a href="#demo">Try it</a>
+          <a href="#schema">Schema</a>
+          <a href="#pipeline">How it works</a>
+          <a href="#roadmap">Sources</a>
+        </div>
+      </div>
+    </nav>
+    <header class="hero" id="top">
       <div class="wrap">
         <p class="eyebrow">product-lookup-poc · an offline-first proof of concept</p>
         <h1>Barcode in, schematized product out.</h1>
@@ -29,7 +44,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="main">
       <section id="verified">
         <h2>Verified, not promised</h2>
         <p>
@@ -361,7 +376,7 @@
           check any figure before quoting it.
         </p>
         <p class="small muted">
-          product-lookup-poc v0.6.1 · Python CLI (stdlib only) + this static
+          product-lookup-poc v0.6.2 · Python CLI (stdlib only) + this static
           site · MIT
         </p>
       </section>
