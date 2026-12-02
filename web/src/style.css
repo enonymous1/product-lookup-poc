@@ -241,27 +241,74 @@ section p { max-width: 72ch; }
 
 .card h3 { margin-top: 0; }
 
+/* Timeline — AdminLTE pattern in our own CSS: a vertical line, a
+   date-group label, a coloured icon badge on the line, and an item card
+   with header / body / footer. No framework, no icon font: the badges
+   are solid tag-colour circles (AdminLTE's glyphs would need Bootstrap
+   Icons vendored for a handful of marks), and the tag pill in the
+   footer carries the meaning. Theme-safe: every colour is a variable. */
+
 .timeline {
-  display: grid;
-  gap: 1rem;
+  position: relative;
   margin-top: 1.25rem;
 }
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 17px;
+  width: 4px;
+  background: var(--line);
+  border-radius: 2px;
+}
+
+.tag-standard { --tag-color: var(--blue); }
+.tag-legal { --tag-color: var(--red); }
+.tag-open-data { --tag-color: var(--green); }
+.tag-lock-in { --tag-color: var(--purple); }
+.tag-poc { --tag-color: var(--accent); }
+
+.time-label { margin: 0 0 0.75rem 56px; }
+
+.time-label span {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--tag-color);
+  border: 1px solid var(--tag-color);
+  border-radius: 999px;
+  padding: 0.2em 0.7em;
+  background: var(--panel);
+}
+
+.timeline-entry { position: relative; margin-bottom: 1rem; }
+.timeline-entry:last-child { margin-bottom: 0; }
+
+.timeline-icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--tag-color);
+}
+
+.timeline-icon-end { background: var(--line); }
 
 .timeline-item {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--blue);
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
+  margin-left: 56px;
 }
 
-.timeline-item.tag-legal { border-left-color: var(--red); }
-.timeline-item.tag-open-data { border-left-color: var(--green); }
-.timeline-item.tag-lock-in { border-left-color: var(--purple); }
-.timeline-item.tag-poc { border-left-color: var(--accent); }
-
-.timeline-year { font-weight: 700; color: var(--accent); }
-.timeline-item p { margin: 0.25rem 0 0.5rem; }
+.timeline-header { margin: 0 0 0.25rem; }
+.timeline-body p { margin: 0; }
+.timeline-footer { margin-top: 0.5rem; }
 
 .tag {
   display: inline-block;

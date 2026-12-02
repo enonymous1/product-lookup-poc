@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.6.3 — 2026-12-02
+
+Timeline restyled to the AdminLTE pattern, in our own CSS — no
+framework, no icon font. Vertical line, a date-group label per year
+(outline pill in the event's tag colour), a solid tag-colour icon
+badge sitting on the line, and an item card with header / body /
+footer (tag pill in the footer); a muted terminal dot closes the
+line. The old shape was a grid of cards with a coloured left border.
+AdminLTE's glyphs would need Bootstrap Icons vendored for a handful
+of marks, so the badges are plain colour circles and the tag pill
+carries the meaning. Every colour is a theme variable (`--tag-color`
+per tag), so both themes hold.
+
+Also fixed while verifying the line: the section and its inner div
+both carried `id="timeline"` (since v0.2.0), so `renderTimeline`
+targeted the section and wiped the section heading, the intro
+paragraph, and the `.timeline` container itself on every load — the
+entries rendered only because their markup is class-based, and
+neither the old grid gap nor the new line ever applied. The section
+is now `id="timeline-section"`; the heading and intro are back.
+
 ## v0.6.2 — 2026-12-02
 
 Sticky section nav on the Pages site (10 sections, ~14,000 px tall, and

@@ -26,15 +26,20 @@ function esc(text: string): string {
 /* --- Timeline ------------------------------------------------------- */
 
 function renderTimeline(): void {
-  el("timeline").innerHTML = TIMELINE.map(
-    (event) => `
-    <article class="timeline-item tag-${event.tag}">
-      <div class="timeline-year">${esc(event.year)}</div>
-      <h3>${esc(event.title)}</h3>
-      <p>${esc(event.text)}</p>
-      <span class="tag">${esc(event.tag)}</span>
-    </article>`,
-  ).join("");
+  el("timeline").innerHTML =
+    TIMELINE.map(
+      (event) => `
+    <div class="time-label tag-${event.tag}"><span>${esc(event.year)}</span></div>
+    <div class="timeline-entry tag-${event.tag}">
+      <span class="timeline-icon" aria-hidden="true"></span>
+      <article class="timeline-item">
+        <h3 class="timeline-header">${esc(event.title)}</h3>
+        <div class="timeline-body"><p>${esc(event.text)}</p></div>
+        <div class="timeline-footer"><span class="tag">${esc(event.tag)}</span></div>
+      </article>
+    </div>`,
+    ).join("") +
+    `<div class="timeline-entry timeline-end"><span class="timeline-icon timeline-icon-end" aria-hidden="true"></span></div>`;
 }
 
 /* --- Schema table ---------------------------------------------------- */
