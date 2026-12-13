@@ -101,16 +101,30 @@ the schema reference, and a live Digital Link parser demo. It is a
 story and a reference, not a lookup service: the lookup stays in this
 CLI, locally. See `web/README.md`.
 
-![The static frontend: sticky nav with theme picker, hero, and the verified-numbers cards](docs/assets/web-frontend.png)
+Real captures — desktop and mobile, dark and light, for the story
+site and the frozen app. `screenshots/manifest.json` records the
+capture conditions and the commit they were taken at, so a stale
+shot is detectable.
 
-Real captures, desktop/mobile × dark/light for the story site and
-the frozen app, with capture conditions in
-`screenshots/manifest.json`:
+Story site, desktop:
 
-| Surface | Desktop dark | Desktop light | Mobile dark | Mobile light |
-|---|---|---|---|---|
-| Story site | [desktop-dark](screenshots/desktop-dark.png) | [desktop-light](screenshots/desktop-light.png) | [mobile-dark](screenshots/mobile-dark.png) | [mobile-light](screenshots/mobile-light.png) |
-| Frozen app | [app-desktop-dark](screenshots/app-desktop-dark.png) | [app-desktop-light](screenshots/app-desktop-light.png) | [app-mobile-dark](screenshots/app-mobile-dark.png) | [app-mobile-light](screenshots/app-mobile-light.png) |
+| <img src="screenshots/desktop-dark.png" width="480" alt="Story site on desktop, dark mode: sticky nav with theme picker, hero, verified-numbers cards"> | <img src="screenshots/desktop-light.png" width="480" alt="The same page, light mode"> |
+| --- | --- |
+
+Story site, mobile:
+
+| <img src="screenshots/mobile-dark.png" width="300" alt="Story site on a phone, dark mode"> | <img src="screenshots/mobile-light.png" width="300" alt="The same page on a phone, light mode"> |
+| --- | --- |
+
+Frozen app (seed data only), desktop:
+
+| <img src="screenshots/app-desktop-dark.png" width="480" alt="Frozen lookup app on desktop, dark mode: sample-data banner and seed products"> | <img src="screenshots/app-desktop-light.png" width="480" alt="The same app, light mode"> |
+| --- | --- |
+
+Frozen app, mobile:
+
+| <img src="screenshots/app-mobile-dark.png" width="300" alt="Frozen lookup app on a phone, dark mode"> | <img src="screenshots/app-mobile-light.png" width="300" alt="The same app on a phone, light mode"> |
+| --- | --- |
 
 ### What this is not
 
@@ -297,7 +311,7 @@ docs/
   review-2026-11-06.md # staff review: findings, fixes, open recommendations
   review-2026-12-13.md # convergence audit behind v0.7.0
   workflows.md         # each workflow/action: vendor, link, typical usage
-CHANGELOG.md           # version history (v0.5.1 fixes the review's open items)
+CHANGELOG.md           # version history (v0.7.0 convergence batch is current)
 ```
 
 ### Conventions that matter
