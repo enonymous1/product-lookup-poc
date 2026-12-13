@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.6.4 — 2026-12-13
+
+Frozen-app screenshot card fixed. The capture was 1280×1400 with the
+app content ending around y=697, and `.app-shot img` constrained the
+display width to 560px without `height: auto` — so the `height`
+attribute's 1400px survived and the image rendered stretched
+vertically over a tall white card. The capture is cropped to the
+960×720 app column (both copies, `docs/assets/` and
+`web/public/assets/`), the card now caps at 720px with
+`height: auto`, the `<img>` dimensions match the file, and the asset
+URL is cache-busted (`?v=0.6.4`). New `tests/test_site_assets.py`
+guards the class: no duplicate `id` attributes in `web/index.html`,
+declared image dimensions equal the PNG's, the two copies are
+byte-identical, and the CSS keeps `height: auto`.
+
+Also from the 2026-12-13 review (`docs/review-2026-12-13.md`):
+README deployment/push instructions now match reality — the repo
+and Pages site exist, the release zip carries a preset `origin`, and
+"private POC" wording is corrected to local-use (the repository is
+public; the tool publishes no registry).
+
 ## v0.6.3 — 2026-12-02
 
 Timeline restyled to the AdminLTE pattern, in our own CSS — no

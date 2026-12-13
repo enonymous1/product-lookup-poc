@@ -180,7 +180,8 @@ h3 { font-size: 1.1rem; margin: 0.25rem 0 0.5rem; }
 .app-shot img {
   display: block;
   width: 100%;
-  max-width: 560px;
+  height: auto;
+  max-width: 720px;
   margin: 0 auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);

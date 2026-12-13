@@ -105,7 +105,8 @@ CLI, locally. See `web/README.md`.
   markup only, robots-respecting, and off by default.
 - Not a pricing source. OFF/OPF/USDA carry no retail prices; pricing
   belongs in the inventory layer, as in the 208-scan dashboard.
-- Not a public service. Private POC, local data only.
+- Not a public service. Local-use POC, local data only — the
+  repository is public, the tool publishes no registry.
 
 ## Prerequisites
 
@@ -326,13 +327,9 @@ not need to travel.
 `.github/workflows/web.yml`: `npm ci` → `npm test` → `npm run build`
 → `product-lookup freeze --out web/dist/app` (the interactive app,
 seed data only) → upload `web/dist` as a Pages artifact → deploy.
-One-time setup after the repo exists on GitHub:
-
-1. Create the repo and push (see below).
-2. Settings → Pages → Source: **GitHub Actions**.
-3. Push to `main`; the site appears at
-   `https://enonymous1.github.io/product-lookup-poc/`, with the
-   frozen lookup app at `/app/`.
+The site is live at
+<https://enonymous1.github.io/product-lookup-poc/>, with the frozen
+lookup app at `/app/`.
 
 The site is fully static (`base: './'`, no backend, no lookup
 service) — it works from any static host, not just Pages.
@@ -340,19 +337,20 @@ service) — it works from any static host, not just Pages.
 ### Pushing this repo (maintainer steps)
 
 Pushes are done by hand, from a fresh extraction of the release zip,
-never by automation:
+never by automation. The zip carries `.git` with `origin` preset to
+this repo, so no `git remote add` step is needed:
 
 ```powershell
 # Extract product-lookup-poc-git.zip to an EMPTY folder, then:
 cd product-lookup-poc
 git log --oneline -1          # confirm the tip is the release commit
-git remote add origin https://github.com/enonymous1/product-lookup-poc.git
-git push -u origin main
+git remote -v                 # origin is preset
+git push origin main
 ```
 
-Check `git ls-remote` first if the remote already exists; do not
-force-push if it has moved. The zip is built with a Python `zipfile`
-walk (never `git archive`) so it includes `.git`.
+Check `git ls-remote origin main` first; do not force-push if the
+remote has moved. The zip is built with a Python `zipfile` walk
+(never `git archive`) so it includes `.git`.
 
 ## Planned sources (evaluated 2026-11-06, not built)
 
