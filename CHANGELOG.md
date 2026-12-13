@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.7.0 — 2026-12-13
+
+Convergence batch (option A from `docs/review-2026-12-13.md`):
+bring the repo up to the portfolio checklist that converged after
+v0.6.3, picker-only, manual screenshots.
+
+- **CI/maintenance:** paired action bumps (checkout/setup-node/
+  setup-python v7, configure-pages v6; upload/deploy-pages stay
+  v5), Node 20 → 22, Python 3.13 added to the CI matrix and the
+  Pages freeze, CI `permissions: contents: read` + concurrency,
+  Pages split validate → build → deploy, grouped-monthly
+  Dependabot (github-actions + pip + npm), `docs/workflows.md`
+  with each action's vendor, link, and typical usage.
+- **Theme/a11y:** Light/Dark/Auto picker on the story site and the
+  Flask/frozen app — one icon button (sun/moon/half-circle, no
+  visible text), labelled dropdown, checkmark + highlight, Auto
+  default following the OS live, stored value is the mode, shared
+  `product-lookup-theme-mode` key across both surfaces, pre-paint
+  resolution. Thin themed scrollbars with stable gutter site-wide,
+  `:focus-visible` rings, favicon on both surfaces, Flask skip
+  link, demo input label + aria-live output.
+- **Behaviour:** `serve` probes upward from the configured port
+  (10 attempts) and logs the actual URL instead of failing on a
+  taken port; `ingest` and `backfill` report progress on stderr
+  (every 200,000 rows / 100 codes) so long runs do not look
+  frozen. Final reports on stdout are unchanged.
+- **Docs:** README badges (CI, Pages, MIT), layout/prerequisite/
+  command truth (Node 22, Python 3.10–3.13, `scripts/`, PowerShell
+  5.1-safe commands, `npm ci`), `SECURITY.md`, and a real
+  four-shot screenshot set (story site + frozen app,
+  desktop/mobile × dark/light) with `screenshots/manifest.json`,
+  replacing the stale `web-frontend.png`.
+- **Guards:** `tests/test_convergence.py` pins the action majors,
+  Dependabot ecosystems, picker contract, scrollbars, port probe,
+  ingest progress, and the screenshot set/manifest.
+
+Not in this batch, by earlier decision: five palettes (picker-only
+fits a story site), collapsible sidebar, screenshots CI (parked),
+active-section nav highlighting.
+
 ## v0.6.4 — 2026-12-13
 
 Frozen-app screenshot card fixed. The capture was 1280×1400 with the

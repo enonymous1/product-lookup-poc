@@ -1,6 +1,10 @@
-/* product-lookup-poc web UI: system-aware light/dark, like the rest of the project. */
+/* product-lookup-poc web UI: Light/Dark/Auto picker (picker-only),
+   same standard as the story site. The pre-paint script sets
+   data-theme-mode + data-theme on <html>; the media query is the
+   no-JS fallback. Stored value is the mode, never the resolved
+   theme, so Auto follows the OS live. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #ffffff;
   --fg: #1a1a1a;
   --muted: #666666;
@@ -10,9 +14,11 @@
   --danger: #b3261e;
   --banner-bg: #fff4cc;
   --banner-fg: #5c4300;
+  --scrollbar-thumb: #b9c2cd;
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --bg: #121212;
     --fg: #e8e8e8;
     --muted: #9a9a9a;
@@ -22,9 +28,64 @@
     --danger: #f28b82;
     --banner-bg: #3a2f00;
     --banner-fg: #ffd75e;
+    --scrollbar-thumb: #3d4855;
   }
 }
-* { box-sizing: border-box; }
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #666666;
+  --line: #dddddd;
+  --card: #f6f6f6;
+  --accent: #1a5fb4;
+  --danger: #b3261e;
+  --banner-bg: #fff4cc;
+  --banner-fg: #5c4300;
+  --scrollbar-thumb: #b9c2cd;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --fg: #e8e8e8;
+  --muted: #9a9a9a;
+  --line: #333333;
+  --card: #1e1e1e;
+  --accent: #8ab4f8;
+  --danger: #f28b82;
+  --banner-bg: #3a2f00;
+  --banner-fg: #ffd75e;
+  --scrollbar-thumb: #3d4855;
+}
+* {
+  box-sizing: border-box;
+  /* Thin themed scrollbars on every scroll container. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 4px;
+}
+html { scrollbar-gutter: stable; }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  background: var(--accent);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  z-index: 20;
+  font-weight: 700;
+}
+.skip-link:focus { top: 0.5rem; }
 body {
   margin: 0 auto;
   max-width: 960px;
@@ -37,11 +98,70 @@ body {
 header nav {
   display: flex;
   gap: 1.25rem;
-  align-items: baseline;
+  align-items: center;
   padding: 1rem 0;
   border-bottom: 1px solid var(--line);
 }
 header nav .brand { font-weight: 700; font-size: 1.1rem; }
+
+/* Theme picker: one icon button (sun/moon/half-circle, no visible
+   text) opening a labelled dropdown; checkmark + highlight on the
+   active mode. */
+.theme-picker {
+  position: relative;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.theme-picker-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.theme-picker-button:hover { color: var(--fg); border-color: var(--line); }
+.theme-icon { display: none; line-height: 0; }
+html[data-theme-mode="light"] .theme-icon-light,
+html[data-theme-mode="dark"] .theme-icon-dark,
+html[data-theme-mode="auto"] .theme-icon-auto { display: inline-flex; }
+.theme-picker-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 30;
+  min-width: 10rem;
+  padding: 0.35rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.theme-picker-menu[hidden] { display: none; }
+.theme-picker-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  background: transparent;
+  color: var(--fg);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-picker-menu button:hover { background: var(--card); }
+.theme-picker-menu button[aria-checked="true"] { background: var(--card); }
+.theme-check { margin-left: auto; visibility: hidden; }
+.theme-picker-menu button[aria-checked="true"] .theme-check { visibility: visible; }
 a { color: var(--accent); }
 h1 { font-size: 1.6rem; }
 h2 { font-size: 1.2rem; margin-top: 2rem; }

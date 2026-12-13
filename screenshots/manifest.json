@@ -1,0 +1,64 @@
+{
+  "version": "0.7.0",
+  "commit": "9ddce56",
+  "captured_at": "2026-12-13T06:18:42.586Z",
+  "capture": "Playwright Chromium, Auto theme following emulated OS color scheme; story site = web/dist build, frozen app = product-lookup freeze (seed data only), served locally",
+  "shots": [
+    {
+      "file": "desktop-dark.png",
+      "surface": "story",
+      "width": 1440,
+      "height": 900,
+      "theme": "dark"
+    },
+    {
+      "file": "desktop-light.png",
+      "surface": "story",
+      "width": 1440,
+      "height": 900,
+      "theme": "light"
+    },
+    {
+      "file": "mobile-dark.png",
+      "surface": "story",
+      "width": 390,
+      "height": 844,
+      "theme": "dark"
+    },
+    {
+      "file": "mobile-light.png",
+      "surface": "story",
+      "width": 390,
+      "height": 844,
+      "theme": "light"
+    },
+    {
+      "file": "app-desktop-dark.png",
+      "surface": "frozen app",
+      "width": 1440,
+      "height": 900,
+      "theme": "dark"
+    },
+    {
+      "file": "app-desktop-light.png",
+      "surface": "frozen app",
+      "width": 1440,
+      "height": 900,
+      "theme": "light"
+    },
+    {
+      "file": "app-mobile-dark.png",
+      "surface": "frozen app",
+      "width": 390,
+      "height": 844,
+      "theme": "dark"
+    },
+    {
+      "file": "app-mobile-light.png",
+      "surface": "frozen app",
+      "width": 390,
+      "height": 844,
+      "theme": "light"
+    }
+  ]
+}

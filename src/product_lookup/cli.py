@@ -10,7 +10,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import socket
 import sys
+import time
 from pathlib import Path
 
 from product_lookup import __version__, gs1
@@ -76,7 +78,15 @@ def cmd_backfill(args: argparse.Namespace) -> int:
         jsonl_path = data_dir / "products.jsonl"
         found = 0
         degraded_count = 0
-        for code in codes:
+        started = time.monotonic()
+        for index, code in enumerate(codes, start=1):
+            if index % 100 == 0:
+                elapsed = time.monotonic() - started
+                print(
+                    f"backfill: {index:,}/{len(codes):,} codes, "
+                    f"{found:,} found ({elapsed:.0f}s elapsed)",
+                    file=sys.stderr,
+                )
             product, degraded = lookup(
                 code,
                 dump_files=_dump_files(args),
@@ -133,11 +143,25 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     if not dump.exists():
         print(f"ingest: file not found: {dump}")
         return 2
+    started = time.monotonic()
+    print(
+        f"ingest: {dump.name} — checksumming, then loading rows (progress every 200,000 rows)…",
+        file=sys.stderr,
+    )
+
+    def report_progress(rows_seen: int, rows_kept: int) -> None:
+        elapsed = time.monotonic() - started
+        print(
+            f"ingest: {rows_seen:,} rows seen, {rows_kept:,} kept ({elapsed:.0f}s elapsed)",
+            file=sys.stderr,
+        )
+
     entry, was_new = ingest_dump(
         dump,
         data_dir=_data_dir(args),
         url=args.url or "",
         delete_source_after=args.delete_source_after,
+        progress=report_progress,
     )
     if not was_new:
         print(
@@ -228,6 +252,24 @@ def cmd_gs1(args: argparse.Namespace) -> int:
     return 0
 
 
+def find_available_port(host: str, start: int, attempts: int = 10) -> int | None:
+    """First free TCP port at or above ``start`` (probe-bind upward).
+
+    The configured port is a preference, not a demand (standing
+    rule): never fail startup on a taken port, and never kill
+    whatever holds it. Returns None when every probed port is busy.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    for port in range(start, start + attempts):
+        with socket.socket(family, socket.SOCK_STREAM) as probe:
+            try:
+                probe.bind((host, port))
+            except OSError:
+                continue
+            return port
+    return None
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     """Start the local web UI (Flask, localhost only by default)."""
     try:
@@ -242,9 +284,17 @@ def cmd_serve(args: argparse.Namespace) -> int:
             "so it only serves on loopback. Use --host 127.0.0.1 (the default)."
         )
         return 2
-    app = create_app(WebConfig(data_dir=_data_dir(args), host=host, port=args.port))
-    print(f"Serving product-lookup on http://{host}:{args.port}/ (local only, Ctrl+C to stop)")
-    app.run(host=host, port=args.port, use_reloader=False, threaded=True)
+    port = find_available_port(host, args.port)
+    if port is None:
+        print(
+            f"No free port in {args.port}–{args.port + 9} on {host}. Pass --port with a free port."
+        )
+        return 2
+    if port != args.port:
+        print(f"Port {args.port} is in use — using {port} instead.")
+    app = create_app(WebConfig(data_dir=_data_dir(args), host=host, port=port))
+    print(f"Serving product-lookup on http://{host}:{port}/ (local only, Ctrl+C to stop)")
+    app.run(host=host, port=port, use_reloader=False, threaded=True)
     return 0
 
 
@@ -350,7 +400,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_serve = sub.add_parser("serve", help="start the local web UI (localhost only)")
     p_serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
-    p_serve.add_argument("--port", type=int, default=5000, help="port (default: 5000)")
+    p_serve.add_argument(
+        "--port",
+        type=int,
+        default=5000,
+        help="preferred port; probes upward if taken (default: 5000)",
+    )
     p_serve.set_defaults(func=cmd_serve)
 
     p_freeze = sub.add_parser(

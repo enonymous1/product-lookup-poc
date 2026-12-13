@@ -31,12 +31,15 @@ is not" section). The lookup runs in the Python CLI, locally.
 
 ```sh
 cd web
-npm install
+npm ci
 npm test       # Vitest
 npm run dev    # local preview
 npm run build  # -> dist/, Pages-ready (base: './')
 ```
 
 GitHub Pages deploys from `.github/workflows/web.yml` on push to
-`main`; the Python CI in `.github/workflows/ci.yml` also runs
-`npm test` + `npm run build` for the frontend.
+`main` (validate → build → deploy); the Python CI in
+`.github/workflows/ci.yml` also runs `npm test` + `npm run build`
+for the frontend. Theme: Light/Dark/Auto picker in the nav
+(picker-only, no palettes); the stored value is the mode, shared
+with the frozen app via the `product-lookup-theme-mode` key.

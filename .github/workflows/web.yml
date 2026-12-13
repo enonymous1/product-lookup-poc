@@ -15,16 +15,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # Validate, build, and deploy are separate jobs (standing rule):
+  # a single job that uploads the artifact and deploys it can hit
+  # deploy-pages' "Found 0 artifact(s)" transient, and a failed
+  # deploy job can be re-run on its own.
+  validate:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
@@ -32,15 +53,15 @@ jobs:
       - run: npm run build
       # Freeze the interactive app (seed data only) into web/dist/app,
       # so the Pages site ships the story site plus the frozen demo.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: pip
       - run: pip install -e ".[web]"
         working-directory: ${{ github.workspace }}
       - run: product-lookup freeze --out web/dist/app
         working-directory: ${{ github.workspace }}
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist

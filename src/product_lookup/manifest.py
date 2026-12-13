@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -180,12 +181,19 @@ def ingest_dump(
     data_dir: Path,
     url: str = "",
     delete_source_after: bool = False,
+    progress: Callable[[int, int], None] | None = None,
+    progress_every: int = 200_000,
 ) -> tuple[IngestedSource, bool]:
     """Ingest one dump: checksum it, load named rows, record provenance.
 
     Returns (entry, was_new). When the SHA-256 is already in the
     manifest the file is *not* re-loaded — it is the same file you
     already ingested, even under a different filename.
+
+    ``progress(rows_seen, rows_kept)`` is called every
+    ``progress_every`` rows so a multi-million-row ingest does not
+    look frozen; the CLI prints it to stderr, keeping the final
+    report on stdout clean.
     """
     from product_lookup.store import open_db, upsert
 
@@ -206,6 +214,8 @@ def ingest_dump(
         rows_kept = 0
         for product in local_dump.iter_dump_products(dump_path):
             rows_seen += 1
+            if progress is not None and rows_seen % progress_every == 0:
+                progress(rows_seen, rows_kept)
             if not product.name:
                 continue
             # Provenance: a JSONL product already carries its real OFF

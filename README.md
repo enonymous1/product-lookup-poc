@@ -1,5 +1,9 @@
 # product-lookup-poc
 
+[![CI](https://github.com/enonymous1/product-lookup-poc/actions/workflows/ci.yml/badge.svg)](https://github.com/enonymous1/product-lookup-poc/actions/workflows/ci.yml)
+[![Deploy web frontend to GitHub Pages](https://github.com/enonymous1/product-lookup-poc/actions/workflows/web.yml/badge.svg)](https://github.com/enonymous1/product-lookup-poc/actions/workflows/web.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 > **Barcode in, schematized product record out.** An offline-first
 > proof of concept for local use: name, brand, description, image —
 > with the provenance of every answer recorded. Stdlib only, no
@@ -97,7 +101,16 @@ the schema reference, and a live Digital Link parser demo. It is a
 story and a reference, not a lookup service: the lookup stays in this
 CLI, locally. See `web/README.md`.
 
-![The static frontend: hero, the case for the project, and the 1973–2027 GS1 timeline](docs/assets/web-frontend.png)
+![The static frontend: sticky nav with theme picker, hero, and the verified-numbers cards](docs/assets/web-frontend.png)
+
+Real captures, desktop/mobile × dark/light for the story site and
+the frozen app, with capture conditions in
+`screenshots/manifest.json`:
+
+| Surface | Desktop dark | Desktop light | Mobile dark | Mobile light |
+|---|---|---|---|---|
+| Story site | [desktop-dark](screenshots/desktop-dark.png) | [desktop-light](screenshots/desktop-light.png) | [mobile-dark](screenshots/mobile-dark.png) | [mobile-light](screenshots/mobile-light.png) |
+| Frozen app | [app-desktop-dark](screenshots/app-desktop-dark.png) | [app-desktop-light](screenshots/app-desktop-light.png) | [app-mobile-dark](screenshots/app-mobile-dark.png) | [app-mobile-light](screenshots/app-mobile-light.png) |
 
 ### What this is not
 
@@ -110,12 +123,12 @@ CLI, locally. See `web/README.md`.
 
 ## Prerequisites
 
-- **Python 3.10+** (3.10, 3.11, 3.12 in CI, on Ubuntu and Windows).
+- **Python 3.10+** (3.10–3.13 in CI, on Ubuntu and Windows).
   Runtime is stdlib only — no third-party packages to install for the
   CLI itself.
 - **pip** (or `pipx` / `venv` of your choice) for the editable install
   and dev tools.
-- **Node 20+ and npm** — only for the `web/` frontend (`npm ci`,
+- **Node 22+ and npm** — only for the `web/` frontend (`npm ci`,
   `npm test`, `npm run build`).
 - **Disk space, if you ingest dumps**: the OFF JSONL dump is ~13.8 GB
   compressed (13,834,448,639 bytes, verified 2026-11-30); the Open
@@ -150,12 +163,13 @@ that is what `measure` is for.
 ```powershell
 # Run the gates (all of them, unpiped — piping through tail masks exit codes)
 python -m pytest -q        # coverage reported; CI fails under 80%
-ruff check src tests && ruff format --check src tests
+ruff check src tests scripts
+ruff format --check src tests scripts
 mypy src
 
 # The frontend (from web/)
 cd web
-npm install
+npm ci
 npm test
 npm run build
 npm run dev        # local preview server
@@ -191,7 +205,7 @@ ingest, edit, delete); the frozen site is read-only sample data.
 ```powershell
 # Live UI (localhost only — it reads and writes your products.db)
 pip install -e ".[web]"
-product-lookup serve            # http://127.0.0.1:5000/
+product-lookup serve            # http://127.0.0.1:5000/ (probes upward if taken)
 product-lookup serve --port 5099 --data-dir data
 
 # Frozen site (seed data only — never your live database)
@@ -262,8 +276,8 @@ src/product_lookup/
   measure.py           # hit-rate report on a sample
   cli.py               # lookup / backfill / measure / ingest / manifest / gs1 / serve / freeze
   web/                 # Flask live UI (app.py) + static freeze (freeze.py, seed.py)
-    templates/         # Jinja templates (system-aware light/dark)
-    static/            # style.css + frozen search.js
+    templates/         # Jinja templates (Light/Dark/Auto picker)
+    static/            # style.css + search.js + theme.js + favicon.svg
   sources/
     local_dump.py      # OFF/OPF CSV + USDA zip + JSONL detection (offline)
     off_jsonl.py       # OFF JSONL dump reader (streaming)
@@ -275,9 +289,14 @@ sample/
   barcodes.csv         # 5 sample barcodes for lookup / measure
   seed_products.json   # 4 seed products the freeze renders (3 real + 1 mock)
 web/                   # Vite + TypeScript static frontend
+scripts/
+  measure_musicbrainz.py # measure a MusicBrainz release dump before building on it
+screenshots/           # four-shot set (desktop/mobile x dark/light) + manifest.json
 docs/
   assets/              # architecture.svg, web-frontend.png, flask-ui.png (real captures)
   review-2026-11-06.md # staff review: findings, fixes, open recommendations
+  review-2026-12-13.md # convergence audit behind v0.7.0
+  workflows.md         # each workflow/action: vendor, link, typical usage
 CHANGELOG.md           # version history (v0.5.1 fixes the review's open items)
 ```
 
@@ -324,9 +343,11 @@ not need to travel.
 ### The static frontend (GitHub Pages)
 
 `web/` deploys itself on every push to `main` via
-`.github/workflows/web.yml`: `npm ci` → `npm test` → `npm run build`
-→ `product-lookup freeze --out web/dist/app` (the interactive app,
+`.github/workflows/web.yml` (validate → build → deploy, separate
+jobs): `npm ci` → `npm test` → `npm run build` →
+`product-lookup freeze --out web/dist/app` (the interactive app,
 seed data only) → upload `web/dist` as a Pages artifact → deploy.
+See `docs/workflows.md` for every action's vendor, link, and role.
 The site is live at
 <https://enonymous1.github.io/product-lookup-poc/>, with the frozen
 lookup app at `/app/`.

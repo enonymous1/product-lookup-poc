@@ -20,7 +20,8 @@ What the frozen site contains:
 - products.json — a slim snapshot (barcode, name, brand, GTIN-14,
   category) that the frozen search box filters client-side
   (``static/search.js``); the live app searches server-side instead,
-- style.css + search.js from the Flask static directory.
+- style.css, search.js, theme.js, favicon.svg from the Flask
+  static directory.
 
 Every frozen page carries the FROZEN banner: sample data, read-only,
 run ``product-lookup serve`` for the live app.
@@ -160,7 +161,7 @@ def freeze_app(data_dir: Path, out_dir: str | Path, *, seed_count: int) -> Freez
 
     # Flask static assets, from the package's static directory.
     static_dir = Path(__file__).resolve().parent / "static"
-    for name in ("style.css", "search.js"):
+    for name in ("style.css", "search.js", "theme.js", "favicon.svg"):
         shutil.copyfile(static_dir / name, out / name)
         files.append(name)
 

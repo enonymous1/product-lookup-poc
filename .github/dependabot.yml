@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # Grouped monthly so bumps arrive as one reviewable PR per
+  # ecosystem instead of a drip of single-dependency PRs.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      pip:
+        patterns:
+          - "*"
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns:
+          - "*"

@@ -205,3 +205,123 @@ renderTimeline();
 renderSchema();
 wireDemo();
 wireCopyButtons();
+wireThemePicker();
+
+// Light/Dark/Auto picker. The stored value is the MODE, never the
+// resolved theme, so Auto follows the OS live. Same storage key as
+// the Flask/frozen app. The pre-paint script in index.html applies
+// the initial mode before first paint.
+function wireThemePicker(): void {
+  const STORAGE_KEY = "product-lookup-theme-mode";
+  const LABELS: Record<string, string> = { light: "Light", dark: "Dark", auto: "Auto" };
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function normalizeMode(value: string | null): string {
+    return value === "light" || value === "dark" || value === "auto" ? value : "auto";
+  }
+
+  function currentMode(): string {
+    return normalizeMode(document.documentElement.getAttribute("data-theme-mode"));
+  }
+
+  function applyMode(mode: string): void {
+    const normalized = normalizeMode(mode);
+    const resolved =
+      normalized === "auto" ? (media.matches ? "dark" : "light") : normalized;
+    document.documentElement.setAttribute("data-theme-mode", normalized);
+    document.documentElement.setAttribute("data-theme", resolved);
+    document.querySelectorAll("[data-theme-picker]").forEach((picker) => {
+      const button = picker.querySelector("[data-theme-picker-button]");
+      button?.setAttribute("aria-label", `Theme: ${LABELS[normalized]}`);
+      picker.querySelectorAll("[data-theme-option]").forEach((item) => {
+        item.setAttribute(
+          "aria-checked",
+          item.getAttribute("data-theme-option") === normalized ? "true" : "false",
+        );
+      });
+    });
+  }
+
+  function pickMode(mode: string): void {
+    applyMode(mode);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, normalizeMode(mode));
+    } catch {
+      /* storage unavailable: mode applies for this page only */
+    }
+  }
+
+  // Auto follows the OS live; an explicit Light/Dark pick does not.
+  media.addEventListener("change", () => {
+    if (currentMode() === "auto") applyMode("auto");
+  });
+
+  document.querySelectorAll("[data-theme-picker]").forEach((picker) => {
+    const button = picker.querySelector<HTMLButtonElement>("[data-theme-picker-button]");
+    const menu = picker.querySelector<HTMLElement>("[data-theme-picker-menu]");
+    if (!button || !menu) return;
+    const items = Array.from(
+      menu.querySelectorAll<HTMLButtonElement>("[data-theme-option]"),
+    );
+
+    function openMenu(focusChecked: boolean): void {
+      menu!.hidden = false;
+      button!.setAttribute("aria-expanded", "true");
+      if (focusChecked) {
+        const target =
+          items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0];
+        target?.focus();
+      }
+    }
+
+    function closeMenu(refocus: boolean): void {
+      menu!.hidden = true;
+      button!.setAttribute("aria-expanded", "false");
+      if (refocus) button!.focus();
+    }
+
+    button.addEventListener("click", () => {
+      if (menu.hidden) openMenu(false);
+      else closeMenu(false);
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        openMenu(true);
+      } else if (event.key === "Escape" && !menu.hidden) {
+        closeMenu(false);
+      }
+    });
+    items.forEach((item, index) => {
+      item.addEventListener("click", () => {
+        pickMode(item.getAttribute("data-theme-option") ?? "auto");
+        closeMenu(true);
+      });
+      item.addEventListener("keydown", (event) => {
+        let next: HTMLButtonElement | undefined;
+        if (event.key === "ArrowDown") next = items[(index + 1) % items.length];
+        else if (event.key === "ArrowUp")
+          next = items[(index - 1 + items.length) % items.length];
+        else if (event.key === "Home") next = items[0];
+        else if (event.key === "End") next = items[items.length - 1];
+        else if (event.key === "Escape") {
+          event.preventDefault();
+          closeMenu(true);
+          return;
+        } else if (event.key === "Tab") {
+          closeMenu(false);
+          return;
+        }
+        if (next) {
+          event.preventDefault();
+          next.focus();
+        }
+      });
+    });
+    document.addEventListener("click", (event) => {
+      if (!menu.hidden && !picker.contains(event.target as Node)) closeMenu(false);
+    });
+  });
+
+  applyMode(currentMode());
+}

@@ -1,3 +1,7 @@
+/* Theming: Light/Dark/Auto picker (picker-only, no palettes).
+   The pre-paint script sets data-theme-mode + data-theme on <html>;
+   the media query below is the no-JS fallback. Stored value is the
+   mode, never the resolved theme, so Auto follows the OS live. */
 :root {
   --bg: #0e1116;
   --panel: #171c24;
@@ -13,10 +17,10 @@
   --purple: #c084fc;
   --radius: 12px;
   --hero-top: #1a1f2b;
+  --scrollbar-thumb: #3d4855;
   color-scheme: dark;
 }
 
-/* System-aware theming (standing rule): light mode follows the OS. */
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #f7f8fa;
@@ -32,11 +36,70 @@
     --red: #b91c1c;
     --purple: #7e22ce;
     --hero-top: #eef1f6;
+    --scrollbar-thumb: #b9c2cd;
     color-scheme: light;
   }
 }
 
-* { box-sizing: border-box; }
+html[data-theme="dark"] {
+  --bg: #0e1116;
+  --panel: #171c24;
+  --panel-2: #1e2530;
+  --text: #e8ecf1;
+  --muted: #9aa5b1;
+  --line: #2a3240;
+  --accent: #f5b301;
+  --accent-ink: #1a1400;
+  --green: #4ade80;
+  --blue: #60a5fa;
+  --red: #f87171;
+  --purple: #c084fc;
+  --hero-top: #1a1f2b;
+  --scrollbar-thumb: #3d4855;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #f7f8fa;
+  --panel: #ffffff;
+  --panel-2: #edf0f3;
+  --text: #1a2230;
+  --muted: #5b6673;
+  --line: #d8dee6;
+  --accent: #8f6b00;
+  --accent-ink: #ffffff;
+  --green: #15803d;
+  --blue: #1d4ed8;
+  --red: #b91c1c;
+  --purple: #7e22ce;
+  --hero-top: #eef1f6;
+  --scrollbar-thumb: #b9c2cd;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+  /* Thin themed scrollbars on every scroll container, not just
+     the viewport. The track stays transparent. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 4px;
+}
+
+html {
+  /* Stable gutter so content does not shift when a scrollbar appears. */
+  scrollbar-gutter: stable;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 body {
   margin: 0;
@@ -98,9 +161,8 @@ code {
   display: flex;
   gap: 1rem;
   overflow-x: auto;
-  scrollbar-width: none;
+  padding-bottom: 0.15rem;
 }
-.nav-links::-webkit-scrollbar { display: none; }
 
 .nav-links a {
   color: var(--muted);
@@ -109,6 +171,65 @@ code {
   font-size: 0.95rem;
 }
 .nav-links a:hover { color: var(--text); text-decoration: underline; }
+
+/* Theme picker: one icon button (sun/moon/half-circle, no visible
+   text) opening a labelled dropdown; checkmark + highlight on the
+   active mode. Picker-only — no palettes on this site. */
+.theme-picker {
+  position: relative;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.theme-picker-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.theme-picker-button:hover { color: var(--text); border-color: var(--line); }
+.theme-icon { display: none; line-height: 0; }
+html[data-theme-mode="light"] .theme-icon-light,
+html[data-theme-mode="dark"] .theme-icon-dark,
+html[data-theme-mode="auto"] .theme-icon-auto { display: inline-flex; }
+.theme-picker-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 30;
+  min-width: 10rem;
+  padding: 0.35rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.theme-picker-menu[hidden] { display: none; }
+.theme-picker-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-picker-menu button:hover { background: var(--panel-2); }
+.theme-picker-menu button[aria-checked="true"] { background: var(--panel-2); }
+.theme-check { margin-left: auto; visibility: hidden; }
+.theme-picker-menu button[aria-checked="true"] .theme-check { visibility: visible; }
 
 header.hero {
   padding: 4rem 1.25rem 2.5rem;
@@ -328,6 +449,12 @@ section p { max-width: 72ch; }
   border-radius: var(--radius);
   padding: 1.25rem;
   margin-top: 1.25rem;
+}
+
+.demo-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
 }
 
 .demo-input-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
